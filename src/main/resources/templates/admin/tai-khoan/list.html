@@ -86,7 +86,8 @@
                 <button class="btn btn-sm"
                         th:classappend="${row.trangThaiKichHoat ? 'btn-outline-warning' : 'btn-outline-success'}"
                         type="submit"
-                        th:title="${row.trangThaiKichHoat ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}" aria-label="${row.trangThaiKichHoat ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}">
+                        th:title="${row.trangThaiKichHoat ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}"
+                        th:attr="aria-label=${row.trangThaiKichHoat ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}">
                   <i class="bi" th:classappend="${row.trangThaiKichHoat ? 'bi-lock' : 'bi-unlock'}"></i>
                   <span th:text="${row.trangThaiKichHoat ? 'Khóa' : 'Mở khóa'}">Khóa</span>
                 </button>

@@ -1,0 +1,22 @@
+# Mẫu cấu hình cục bộ: sao chép thành config/application-local.properties và điền thông tin máy của bạn.
+# Tệp config/application-local.properties được .gitignore và pom.xml loại trừ khỏi git và file .jar.
+
+# Bật profile dev khi phát triển cục bộ (nạp DataInitializer, show-sql, trustServerCertificate=true, leak detection)
+spring.profiles.active=dev
+
+# Thông tin kết nối SQL Server cục bộ
+db.host=localhost
+db.port=1433
+db.name=App_QLDTKhoa
+db.username=YOUR_DB_USERNAME
+db.password=YOUR_DB_PASSWORD
+
+# Tùy chọn ghi đè TLS / timeout (luôn giữ db.trust-server-certificate=false ở môi trường production)
+# db.trust-server-certificate=true
+# db.socket-timeout=30000
+
+# Tùy chọn hiển thị khung tài khoản demo trên trang đăng nhập (chỉ có hiệu lực ở profile dev/local)
+# app.ui.show-demo-credentials=true
+
+# Tùy chọn tắt lịch đồng bộ quyết định học vụ tự động (cả cron và sync lúc khởi động) khi debug dữ liệu tay trên DB
+# app.scheduling.enabled=false

@@ -130,8 +130,8 @@
 
             <dt class="col-sm-3 text-muted">Trạng thái tài khoản</dt>
             <dd class="col-sm-9">
-              <span th:if="${Boolean.TRUE.equals(sv.taiKhoanKichHoat)}" class="badge bg-success bg-opacity-10 text-success">Kích hoạt</span>
-              <span th:if="${Boolean.FALSE.equals(sv.taiKhoanKichHoat)}" class="badge bg-secondary bg-opacity-10 text-secondary">Đã khóa</span>
+              <span th:if="${sv.taiKhoanKichHoat == true}" class="badge bg-success bg-opacity-10 text-success">Kích hoạt</span>
+              <span th:if="${sv.taiKhoanKichHoat == false}" class="badge bg-secondary bg-opacity-10 text-secondary">Đã khóa</span>
               <span th:if="${sv.taiKhoanKichHoat == null}" class="text-muted">—</span>
             </dd>
           </dl>

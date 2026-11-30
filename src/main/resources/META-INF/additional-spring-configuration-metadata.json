@@ -26,6 +26,18 @@
       "description": "Mật khẩu đăng nhập SQL Server."
     },
     {
+      "name": "db.trust-server-certificate",
+      "type": "java.lang.Boolean",
+      "description": "Chấp nhận chứng chỉ TLS tự ký của SQL Server (chỉ nên bật true ở môi trường dev/local; mặc định false để an toàn production).",
+      "defaultValue": false
+    },
+    {
+      "name": "db.socket-timeout",
+      "type": "java.lang.Integer",
+      "description": "Thời gian chờ tối đa (tính bằng mili-giây) khi đọc dữ liệu qua socket JDBC SQL Server để tránh treo luồng vô hạn.",
+      "defaultValue": 30000
+    },
+    {
       "name": "app.academic.pass-score",
       "type": "java.lang.Double",
       "description": "Điểm tổng kết tối thiểu (thang 10) để đạt học phần.",

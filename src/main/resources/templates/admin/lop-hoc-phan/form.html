@@ -28,7 +28,7 @@
 
         <div class="qd-panel-body">
           <form method="post"
-                th:action="${isEdit ? '/admin/lop-hoc-phan/' + form.maLHP : '/admin/lop-hoc-phan'}"
+                th:action="${isEdit} ? @{/admin/lop-hoc-phan/{id}(id=${form.maLHP})} : @{/admin/lop-hoc-phan}"
                 th:object="${form}" novalidate>
 
             <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger mb-3" role="alert">
