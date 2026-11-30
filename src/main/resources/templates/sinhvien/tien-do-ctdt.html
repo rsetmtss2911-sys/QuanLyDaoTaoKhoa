@@ -92,7 +92,7 @@
         </thead>
         <tbody>
           <tr th:each="c : ${curriculum}"
-              th:with="st=${courseStatuses != null ? courseStatuses.get(c.maMon) : (passedSubjects.contains(c.maMon) ? 'DA_TICH_LUY' : 'CHUA_HOC')}"
+              th:with="st=${courseStatuses != null and courseStatuses.containsKey(c.maMon) ? courseStatuses.get(c.maMon) : (passedSubjects.contains(c.maMon) ? 'DA_TICH_LUY' : 'CHUA_HOC')}"
               th:classappend="${st == 'DA_TICH_LUY' ? 'table-success bg-opacity-10' : ''}">
             <td class="text-center fw-bold text-muted" th:text="${'HK ' + c.hocKyChuan}">HK 1</td>
             <td class="font-monospace fw-bold" th:text="${c.maMon}">INT2204</td>
