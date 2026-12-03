@@ -50,7 +50,7 @@ public class LopHocPhanAdminController {
 
     @InitBinder("form")
     public void initFormBinder(WebDataBinder binder) {
-        binder.setAllowedFields("maLHP", "maMon", "maGV", "maHK", "siSoToiDa", "trangThaiLop");
+        binder.setAllowedFields("maLHP", "maMon", "maGV", "maHK", "siSoToiDa");
     }
 
     @InitBinder("gradeForm")
@@ -138,6 +138,7 @@ public class LopHocPhanAdminController {
             }
         }
         form.setMaLHP(maLHP);
+        form.setTrangThaiLop(lopHocPhanService.getForm(maLHP).getTrangThaiLop());
         populateSelects(model);
         model.addAttribute("isEdit", true);
         return "admin/lop-hoc-phan/form";

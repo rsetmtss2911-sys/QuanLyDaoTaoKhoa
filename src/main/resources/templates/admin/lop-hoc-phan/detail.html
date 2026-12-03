@@ -116,7 +116,8 @@
                   <span th:text="${sch.phongHoc}">P301-G2</span>
                 </span>
               </div>
-              <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')">
+              <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')"
+                   th:if="${lop.trangThaiLop.name() == 'CHO_MO' or (lop.trangThaiLop.name() == 'DA_CHOT_DANH_SACH' and schedules.size() > 1)}">
                 <form method="post" th:action="@{/admin/lop-hoc-phan/{id}/schedules/delete(id=${lop.maLHP})}"
                       th:data-confirm="|Xóa tiết học Thứ ${sch.thuTrongTuan} (Tiết ${sch.tietBatDau}-${sch.tietKetThuc})?|">
                   <input type="hidden" name="thuTrongTuan" th:value="${sch.thuTrongTuan}">
@@ -130,7 +131,9 @@
           </ul>
 
           <!-- Form xếp thêm lịch học -->
-          <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')" class="pt-3 border-top">
+          <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')"
+               th:if="${lop.trangThaiLop.name() == 'CHO_MO' or lop.trangThaiLop.name() == 'DA_CHOT_DANH_SACH'}"
+               class="pt-3 border-top">
             <h6 class="fw-semibold text-primary mb-2">Xếp thêm buổi học</h6>
             <form method="post" th:action="@{/admin/lop-hoc-phan/{id}/schedules(id=${lop.maLHP})}" th:object="${scheduleForm}">
               <div class="alert alert-danger py-2 px-3 small mb-2" role="alert" th:if="${#fields.hasErrors('*')}">
@@ -174,6 +177,11 @@
                 </div>
               </div>
             </form>
+          </div>
+          <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')"
+               th:if="${lop.trangThaiLop.name() == 'DA_KHOA_DIEM' or lop.trangThaiLop.name() == 'DA_HUY'}"
+               class="pt-3 border-top text-muted small">
+            <i class="bi bi-lock me-1"></i>Lớp học phần đang ở trạng thái Đã khóa điểm hoặc Đã hủy, không thể thay đổi lịch giảng dạy.
           </div>
         </div>
       </div>

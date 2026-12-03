@@ -1,7 +1,7 @@
 # Mẫu cấu hình cục bộ: sao chép thành config/application-local.properties và điền thông tin máy của bạn.
 # Tệp config/application-local.properties được .gitignore và pom.xml loại trừ khỏi git và file .jar.
 
-# Bật profile dev khi phát triển cục bộ (nạp DataInitializer, show-sql, trustServerCertificate=true, leak detection)
+# Bật profile dev khi phát triển cục bộ (bật show-sql, tắt cache Thymeleaf, bật demo credentials, trustServerCertificate=true, leak detection)
 spring.profiles.active=dev
 
 # Thông tin kết nối SQL Server cục bộ

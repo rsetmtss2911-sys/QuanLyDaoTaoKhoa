@@ -29,8 +29,15 @@
     if (event.defaultPrevented) return;
     var form = event.target;
     if (!form) return;
+    if (!form.noValidate && typeof form.checkValidity === 'function' && !form.checkValidity()) {
+      return;
+    }
     var submitter = event.submitter || form.querySelector('[data-submit-once]');
     if (submitter && submitter.hasAttribute('data-submit-once')) {
+      if (submitter.disabled || submitter.getAttribute('aria-busy') === 'true') {
+        event.preventDefault();
+        return;
+      }
       if (!submitter.dataset.originalHtml) {
         submitter.dataset.originalHtml = submitter.innerHTML;
       }
@@ -39,6 +46,18 @@
       submitter.innerHTML =
         '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Đang xử lý...';
     }
+  });
+
+  // Khôi phục nút nếu HTML5 validation chặn form hoặc modal bị đóng
+  document.addEventListener('invalid', function (event) {
+    var field = event.target;
+    if (!field || !field.form) return;
+    field.form.querySelectorAll('[data-submit-once]').forEach(resetSubmitButton);
+  }, true);
+
+  document.addEventListener('hidden.bs.modal', function (event) {
+    if (!event.target) return;
+    event.target.querySelectorAll('[data-submit-once]').forEach(resetSubmitButton);
   });
 
   // Khôi phục nút submit khi người dùng nhấn nút Back trên trình duyệt (bfcache)

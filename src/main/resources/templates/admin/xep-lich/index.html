@@ -96,8 +96,9 @@
             <span class="text-primary" th:each="gv : ${giangViens}" th:if="${gv.maNS == maGV}" th:text="${gv.hoTen}">ThS. Nguyễn Văn A</span>
           </span>
         </h2>
-        <p class="text-muted small mb-0" th:text="|Tổng cộng: ${slots.size()} tiết đã xếp lịch trong tuần|">
-          Tổng cộng: 0 tiết đã xếp lịch trong tuần
+        <p class="text-muted small mb-0"
+           th:text="|Tổng cộng: ${slots.size()} buổi học (${totalPeriods != null ? totalPeriods : 0} tiết) đã xếp lịch trong tuần|">
+          Tổng cộng: 0 buổi học (0 tiết) đã xếp lịch trong tuần
         </p>
       </div>
 

@@ -36,7 +36,7 @@
                 <input type="text" id="maQuyetDinh" th:field="*{maQuyetDinh}"
                        class="form-control font-monospace"
                        th:classappend="${#fields.hasErrors('maQuyetDinh')} ? 'is-invalid'"
-                       placeholder="Ví dụ: QD-2026-001" required>
+                       maxlength="50" placeholder="Ví dụ: QD-2026-001" required>
                 <div class="invalid-feedback" th:errors="*{maQuyetDinh}">Số quyết định không hợp lệ</div>
               </div>
 
@@ -76,6 +76,9 @@
                 <div id="studentPreviewError" class="alert alert-warning py-2 px-3 small mb-0 d-none" role="status">
                   <i class="bi bi-exclamation-circle me-1"></i> Không tìm thấy sinh viên theo mã vừa nhập.
                 </div>
+                <div id="studentTerminalAlert" class="alert alert-danger py-2 px-3 small mb-0 d-none" role="alert">
+                  <i class="bi bi-slash-circle me-1"></i> Sinh viên đang ở trạng thái kết thúc, không thể ban hành thêm quyết định học vụ.
+                </div>
               </div>
 
               <div class="col-md-6">
@@ -101,7 +104,7 @@
                 <textarea id="lyDo" th:field="*{lyDo}" rows="3"
                           class="form-control"
                           th:classappend="${#fields.hasErrors('lyDo')} ? 'is-invalid'"
-                          placeholder="Ghi rõ lý do hoặc căn cứ của quyết định..." required></textarea>
+                          maxlength="255" placeholder="Ghi rõ lý do hoặc căn cứ của quyết định..." required></textarea>
                 <div class="invalid-feedback" th:errors="*{lyDo}">Lý do không hợp lệ</div>
               </div>
             </div>

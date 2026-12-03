@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var grid = document.getElementById('gradeGridTable');
   if (!grid) return;
 
-  var form = document.getElementById('gradeEntryForm');
+  var form = grid.closest('form') || document.getElementById('gradeEntryForm') || document.getElementById('adminGradeEntryForm');
   var isDirty = false;
 
   var parsedQT = parseFloat(grid.dataset.wqt);
@@ -144,6 +144,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   grid.addEventListener('input', function (e) {
+    if (e.target.readOnly || e.target.disabled) return;
     if (e.target.classList.contains('grade-input')) {
       isDirty = true;
       var row = e.target.closest('tr');
@@ -152,6 +153,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   grid.addEventListener('change', function (e) {
+    if (e.target.readOnly || e.target.disabled) return;
     if (e.target.classList.contains('input-camthi')) {
       isDirty = true;
       var row = e.target.closest('tr');
@@ -160,8 +162,19 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   if (form) {
+    var reasonInput = form.querySelector('#lyDoChinhSua');
+    if (reasonInput) {
+      reasonInput.addEventListener('input', function () {
+        if (!reasonInput.readOnly && !reasonInput.disabled) {
+          isDirty = true;
+        }
+      });
+    }
+
     form.addEventListener('submit', function () {
-      isDirty = false;
+      if (form.noValidate || typeof form.checkValidity !== 'function' || form.checkValidity()) {
+        isDirty = false;
+      }
     });
   }
 

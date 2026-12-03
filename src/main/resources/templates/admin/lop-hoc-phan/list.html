@@ -48,6 +48,13 @@
                 th:selected="${m.maMon == maMon}">Lập trình</option>
       </select>
 
+      <select name="maGV" class="form-select w-auto" aria-label="Lọc theo giảng viên" data-auto-submit>
+        <option value="">-- Tất cả giảng viên --</option>
+        <option th:each="gv : ${giangViens}" th:value="${gv.maNS}"
+                th:text="${(gv.nhanSu != null ? gv.nhanSu.hoTen : gv.maNS) + ' (' + gv.maNS + ')'}"
+                th:selected="${gv.maNS == maGV}">TS. Nguyễn Văn A</option>
+      </select>
+
       <select name="status" class="form-select w-auto" data-auto-submit>
         <option value="">-- Tất cả trạng thái lớp --</option>
         <option th:each="st : ${statuses}" th:value="${st.name()}" th:text="${st.label}"
@@ -55,7 +62,7 @@
       </select>
 
       <button class="btn btn-outline-secondary" type="submit">Lọc</button>
-      <a th:if="${(q != null and !q.isEmpty()) or (maHK != null and !maHK.isEmpty()) or (maMon != null and !maMon.isEmpty()) or (status != null)}"
+      <a th:if="${(q != null and !q.isEmpty()) or (maHK != null and !maHK.isEmpty()) or (maMon != null and !maMon.isEmpty()) or (maGV != null and !maGV.isEmpty()) or (status != null)}"
          class="btn btn-link text-decoration-none" th:href="@{/admin/lop-hoc-phan}">
         Xóa bộ lọc
       </a>

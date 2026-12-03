@@ -73,6 +73,12 @@ public class AdminXepLichController {
                 ? (maGV != null ? lichGiangDayService.getLecturerTimetable(maGV, maHK) : List.of())
                 : (phongHoc != null ? lichGiangDayService.getRoomTimetable(phongHoc, maHK) : List.of());
 
+        int totalPeriods = slots.stream()
+                .mapToInt(s -> (s.tietBatDau() != null && s.tietKetThuc() != null)
+                        ? Math.max(0, s.tietKetThuc() - s.tietBatDau() + 1)
+                        : 0)
+                .sum();
+
         List<LopHocPhanOptionRow> activeSections = lichGiangDayService.getActiveSectionOptions(maHK);
         List<LopHocPhanOptionRow> unscheduledSections = lichGiangDayService.getUnscheduledSectionOptions(maHK);
 
@@ -89,6 +95,7 @@ public class AdminXepLichController {
         model.addAttribute("rooms", rooms);
         model.addAttribute("giangViens", giangViens);
         model.addAttribute("slots", slots);
+        model.addAttribute("totalPeriods", totalPeriods);
         model.addAttribute("activeSections", activeSections);
         model.addAttribute("unscheduledSections", unscheduledSections);
         model.addAttribute("scheduleForm", scheduleForm);

@@ -83,7 +83,7 @@
         <ul class="list-unstyled mb-3">
           <li th:replace="~{fragments/sidebar :: item('/giang-vien/dashboard', 'grid-1x2-fill', 'Bàn làm việc')}"></li>
           <li th:replace="~{fragments/sidebar :: item('/giang-vien/lop-hoc-phan', 'calendar3', 'Lớp giảng dạy & Nhập điểm')}"></li>
-          <li th:replace="~{fragments/sidebar :: item('/giang-vien/lich-giang-day', 'clock', 'Lịch giảng dạy tuần')}"></li>
+          <li th:replace="~{fragments/sidebar :: itemWithAlias('/giang-vien/lich-giang-day', '/giang-vien/thoi-khoa-bieu', 'clock', 'Lịch giảng dạy tuần')}"></li>
         </ul>
 
         <div class="qd-nav-group-title">Công tác Cố vấn</div>
@@ -100,7 +100,7 @@
           <li th:replace="~{fragments/sidebar :: item('/sinh-vien/thoi-khoa-bieu', 'calendar-week', 'Thời khóa biểu')}"></li>
           <li th:replace="~{fragments/sidebar :: item('/sinh-vien/bang-diem', 'award', 'Bảng điểm & GPA')}"></li>
           <li th:replace="~{fragments/sidebar :: item('/sinh-vien/tien-do-ctdt', 'check2-square', 'Tiến độ CTĐT')}"></li>
-          <li th:replace="~{fragments/sidebar :: item('/sinh-vien/quyet-dinh-hoc-vu', 'file-earmark-check', 'Quyết định học vụ')}"></li>
+          <li th:replace="~{fragments/sidebar :: itemWithAlias('/sinh-vien/quyet-dinh-hoc-vu', '/sinh-vien/quyet-dinh', 'file-earmark-check', 'Quyết định học vụ')}"></li>
         </ul>
       </div>
 
@@ -121,6 +121,17 @@
   <a class="qd-nav-link" th:href="@{${path}}"
      th:classappend="${currentPath != null and path != null and (currentPath.equals(path) or currentPath.startsWith(path + '/'))} ? 'is-active'"
      th:attr="aria-current=${currentPath != null and path != null and (currentPath.equals(path) or currentPath.startsWith(path + '/'))} ? 'page' : null">
+    <i class="bi" th:classappend="'bi-' + ${icon}" aria-hidden="true"></i>
+    <span th:text="${label}">Mục</span>
+  </a>
+</li>
+
+<!-- Fragment item menu hỗ trợ đường dẫn alias -->
+<li th:fragment="itemWithAlias(path, aliasPath, icon, label)" xmlns:th="http://www.thymeleaf.org">
+  <a class="qd-nav-link" th:href="@{${path}}"
+     th:with="active=${currentPath != null and ((path != null and (currentPath.equals(path) or currentPath.startsWith(path + '/'))) or (aliasPath != null and (currentPath.equals(aliasPath) or currentPath.startsWith(aliasPath + '/'))))}"
+     th:classappend="${active} ? 'is-active'"
+     th:attr="aria-current=${active} ? 'page' : null">
     <i class="bi" th:classappend="'bi-' + ${icon}" aria-hidden="true"></i>
     <span th:text="${label}">Mục</span>
   </a>

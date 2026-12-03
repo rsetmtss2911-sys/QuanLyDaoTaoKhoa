@@ -183,7 +183,7 @@ public class LopHocPhanService {
         long currentEnrolled = dangKyHocPhanRepository.countByLopHocPhan_MaLHPAndTrangThaiDangKyIn(
                 maLHP, ACTIVE_REG_STATUSES);
         if (form.getSiSoToiDa() != null && form.getSiSoToiDa() < currentEnrolled) {
-            throw new BusinessRuleException("lophp.capacity.belowEnrolled", currentEnrolled);
+            throw new BusinessRuleException("lophp.capacity.belowEnrolled", form.getSiSoToiDa(), currentEnrolled);
         }
 
         GiangVien newGv = giangVienRepository.findById(form.getMaGV())
@@ -339,7 +339,7 @@ public class LopHocPhanService {
                     && ex.getThuTrongTuan().equals(newThu)
                     && isOverlap(newStart, newEnd, ex.getTietBatDau(), ex.getTietKetThuc())) {
                 throw new BusinessRuleException("lophp.schedule.roomConflict",
-                        newRoom, ex.getLopHocPhan().getMaLHP(), newThu, ex.getTietBatDau() + "-" + ex.getTietKetThuc());
+                        newRoom, ex.getLopHocPhan().getMaLHP(), formatThu(newThu), ex.getTietBatDau() + "-" + ex.getTietKetThuc());
             }
         }
 
@@ -355,7 +355,7 @@ public class LopHocPhanService {
                         && ex.getThuTrongTuan().equals(newThu)
                         && isOverlap(newStart, newEnd, ex.getTietBatDau(), ex.getTietKetThuc())) {
                     throw new BusinessRuleException("lophp.schedule.lecturerConflict",
-                            tenGV, ex.getLopHocPhan().getMaLHP(), newThu, ex.getTietBatDau() + "-" + ex.getTietKetThuc());
+                            tenGV, ex.getLopHocPhan().getMaLHP(), formatThu(newThu), ex.getTietBatDau() + "-" + ex.getTietKetThuc());
                 }
             }
         }
@@ -370,8 +370,15 @@ public class LopHocPhanService {
     @Transactional
     public void removeSchedule(String maLHP, Integer thuTrongTuan, Integer tietBatDau) {
         LopHocPhan lhp = getOrThrow(maLHP);
-        if (lhp.getTrangThaiLop() != TrangThaiLop.CHO_MO) {
+        if (lhp.getTrangThaiLop() == TrangThaiLop.DA_HUY || lhp.getTrangThaiLop() == TrangThaiLop.DA_KHOA_DIEM) {
             throw new BusinessRuleException("lophp.schedule.lockedState", lhp.getTrangThaiLop().getLabel());
+        }
+        if (lhp.getTrangThaiLop() == TrangThaiLop.DA_CHOT_DANH_SACH) {
+            List<LichGiangDay> existing = lichGiangDayRepository
+                    .findByLopHocPhan_MaLHPOrderByThuTrongTuanAscTietBatDauAsc(maLHP);
+            if (existing.size() <= 1) {
+                throw new BusinessRuleException("lophp.schedule.lastSlotLocked");
+            }
         }
         LichGiangDayId id = new LichGiangDayId(maLHP, thuTrongTuan, tietBatDau);
         if (lichGiangDayRepository.existsById(id)) {
@@ -396,7 +403,7 @@ public class LopHocPhanService {
                         && other.getThuTrongTuan().equals(s.getThuTrongTuan())
                         && isOverlap(s.getTietBatDau(), s.getTietKetThuc(), other.getTietBatDau(), other.getTietKetThuc())) {
                     throw new BusinessRuleException("lophp.schedule.lecturerConflict",
-                            tenGv, other.getLopHocPhan().getMaLHP(), s.getThuTrongTuan(),
+                            tenGv, other.getLopHocPhan().getMaLHP(), formatThu(s.getThuTrongTuan()),
                             other.getTietBatDau() + "-" + other.getTietKetThuc());
                 }
             }
@@ -431,10 +438,14 @@ public class LopHocPhanService {
                 if (slot.getThuTrongTuan().equals(thu) && isOverlap(start, end, slot.getTietBatDau(), slot.getTietKetThuc())) {
                     throw new BusinessRuleException("lophp.schedule.studentConflict",
                             reg.getSinhVien().getMaSV(), reg.getLopHocPhan().getMaLHP(),
-                            thu, slot.getTietBatDau() + "-" + slot.getTietKetThuc());
+                            formatThu(thu), slot.getTietBatDau() + "-" + slot.getTietKetThuc());
                 }
             }
         }
+    }
+
+    private String formatThu(Integer thu) {
+        return (thu != null && thu == 8) ? "Chủ nhật" : "Thứ " + thu;
     }
 
     private Map<String, Long> loadActiveCountMap(List<LopHocPhan> sections) {

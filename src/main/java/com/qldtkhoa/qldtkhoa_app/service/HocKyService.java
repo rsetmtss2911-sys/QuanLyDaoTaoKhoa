@@ -141,7 +141,11 @@ public class HocKyService {
             throw new BusinessRuleException("hocky.dateOrder");
         }
         if (hocKyNamHocRepository.existsOverlappingTerm(excludeMaHK, start, end)) {
-            throw new BusinessRuleException("hocky.dateOverlap");
+            List<HocKyNamHoc> overlaps = hocKyNamHocRepository.findOverlappingTerms(excludeMaHK, start, end);
+            String conflictTerm = (overlaps != null && !overlaps.isEmpty())
+                    ? overlaps.get(0).getTenHK() + " (" + overlaps.get(0).getMaHK() + ")"
+                    : "khác trong hệ thống";
+            throw new BusinessRuleException("hocky.dateOverlap", conflictTerm);
         }
         LocalDate regOpen = form.getNgayMoDangKy();
         LocalDate regClose = form.getNgayDongDangKy();

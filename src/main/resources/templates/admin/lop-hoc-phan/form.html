@@ -100,15 +100,15 @@
               </div>
 
               <div class="col-md-6">
-                <label for="trangThaiLop" class="form-label qd-required">Trạng thái lớp</label>
-                <select id="trangThaiLop" th:field="*{trangThaiLop}"
-                        class="form-select"
-                        th:classappend="${#fields.hasErrors('trangThaiLop')} ? 'is-invalid'" required>
-                  <option th:each="st : ${statuses}"
-                          th:value="${st.name()}"
-                          th:text="${st.label}">Chờ mở</option>
-                </select>
-                <div class="invalid-feedback" th:errors="*{trangThaiLop}">Vui lòng chọn trạng thái</div>
+                <label class="form-label">Trạng thái lớp</label>
+                <div th:if="${isEdit}" class="form-control-plaintext py-1">
+                  <span th:replace="~{fragments/status-badge :: sectionStatus(${form.trangThaiLop})}"></span>
+                  <div class="form-text">Thay đổi trạng thái tại trang Chi tiết lớp học phần (Chốt danh sách / Khóa điểm / Hủy lớp).</div>
+                </div>
+                <div th:unless="${isEdit}" class="form-control-plaintext py-1">
+                  <span class="badge bg-info bg-opacity-10 text-info">Chờ mở</span>
+                  <div class="form-text">Lớp học phần mới luôn khởi tạo ở trạng thái Chờ mở.</div>
+                </div>
               </div>
             </div>
 

@@ -49,4 +49,15 @@ public interface HocKyNamHocRepository extends JpaRepository<HocKyNamHoc, String
     boolean existsOverlappingTerm(@Param("excludeMaHK") String excludeMaHK,
                                   @Param("start") LocalDate start,
                                   @Param("end") LocalDate end);
+
+    @Query("""
+           select hk from HocKyNamHoc hk
+           where (:excludeMaHK is null or hk.maHK <> :excludeMaHK)
+             and hk.ngayBatDau is not null and hk.ngayKetThuc is not null
+             and hk.ngayBatDau <= :end and hk.ngayKetThuc >= :start
+           order by hk.ngayBatDau asc
+           """)
+    List<HocKyNamHoc> findOverlappingTerms(@Param("excludeMaHK") String excludeMaHK,
+                                           @Param("start") LocalDate start,
+                                           @Param("end") LocalDate end);
 }

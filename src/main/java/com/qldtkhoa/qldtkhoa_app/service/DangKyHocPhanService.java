@@ -304,7 +304,8 @@ public class DangKyHocPhanService {
             }
         }
         if (!missingPrereqs.isEmpty()) {
-            throw new BusinessRuleException("reg.prerequisiteMissing", String.join(", ", missingPrereqs));
+            throw new BusinessRuleException("reg.prerequisiteMissing",
+                    String.join(", ", missingPrereqs), academicPolicy.passScore());
         }
 
         // Kiểm tra giới hạn số tín chỉ tối đa trong kỳ
@@ -335,11 +336,12 @@ public class DangKyHocPhanService {
                     if (sNew.getThuTrongTuan().equals(sCur.getThuTrongTuan())
                             && overlaps(sNew.getTietBatDau(), sNew.getTietKetThuc(), sCur.getTietBatDau(),
                                     sCur.getTietKetThuc())) {
+                        String thuLabel = sNew.getThuTrongTuan() == 8 ? "Chủ nhật" : "Thứ " + sNew.getThuTrongTuan();
                         throw new BusinessRuleException("reg.scheduleConflict",
-                                sNew.getTietBatDau() + "-" + sNew.getTietKetThuc(),
-                                sNew.getThuTrongTuan(),
+                                curDk.getLopHocPhan().getMaLHP(),
                                 curDk.getLopHocPhan().getMonHoc().getTenMon(),
-                                curDk.getLopHocPhan().getMaLHP());
+                                thuLabel,
+                                sNew.getTietBatDau() + "-" + sNew.getTietKetThuc());
                     }
                 }
             }
@@ -349,7 +351,7 @@ public class DangKyHocPhanService {
         long currentCount = dangKyHocPhanRepository.countByLopHocPhan_MaLHPAndTrangThaiDangKyIn(
                 maLHP, ACTIVE_REG_STATUSES);
         if (currentCount >= lockedLhp.getSiSoToiDa()) {
-            throw new BusinessRuleException("reg.sectionFull", lockedLhp.getSiSoToiDa(), lockedLhp.getSiSoToiDa());
+            throw new BusinessRuleException("reg.sectionFull", maLHP, currentCount, lockedLhp.getSiSoToiDa());
         }
 
         LocalDateTime now = currentDateTime();
@@ -390,7 +392,13 @@ public class DangKyHocPhanService {
         }
 
         if (lhp != null && !isInsideWithdrawWindow(lhp.getHocKy(), currentDate())) {
-            throw new BusinessRuleException("reg.withdraw.deadlinePassed");
+            HocKyNamHoc hk = lhp.getHocKy();
+            String termLabel = hk != null
+                    ? (hk.getTenHK() != null && !hk.getTenHK().isBlank()
+                            ? hk.getTenHK()
+                            : (hk.getMaHK() != null ? hk.getMaHK() : "hiện tại"))
+                    : "hiện tại";
+            throw new BusinessRuleException("reg.withdraw.deadlinePassed", termLabel);
         }
 
         Optional<KetQuaHocTap> kqOpt = ketQuaHocTapRepository.findById_MaSVAndId_MaLHP(maSV, maLHP);

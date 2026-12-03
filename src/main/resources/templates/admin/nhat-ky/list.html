@@ -35,12 +35,12 @@
                th:value="${q}" placeholder="Tìm theo người thực hiện, mã bản ghi, lý do...">
       </div>
 
-      <select name="doiTuong" class="form-select w-auto" aria-label="Lọc theo đối tượng">
+      <select name="doiTuong" class="form-select w-auto" aria-label="Lọc theo đối tượng" data-auto-submit>
         <option value="">-- Tất cả đối tượng --</option>
         <option th:each="dt : ${doiTuongs}" th:value="${dt}" th:text="${dt}" th:selected="${dt == doiTuong}">KetQuaHocTap</option>
       </select>
 
-      <select name="hanhDong" class="form-select w-auto" aria-label="Lọc theo hành động">
+      <select name="hanhDong" class="form-select w-auto" aria-label="Lọc theo hành động" data-auto-submit>
         <option value="">-- Tất cả hành động --</option>
         <option th:each="hd : ${hanhDongs}" th:value="${hd}" th:text="${hd}" th:selected="${hd == hanhDong}">EDIT_LOCKED_GRADE</option>
       </select>

@@ -10,6 +10,7 @@
     var lookupBtn = document.getElementById('btnLookupStudent');
     var previewCard = document.getElementById('studentPreviewCard');
     var previewError = document.getElementById('studentPreviewError');
+    var terminalAlert = document.getElementById('studentTerminalAlert');
     var typeSelect = document.getElementById('loaiQuyetDinh');
     var openConfirmBtn = document.getElementById('btnOpenDecisionConfirm');
     var confirmSubmitBtn = document.getElementById('btnConfirmDecisionSubmit');
@@ -28,10 +29,12 @@
     function renderAllowedOptions(allowedTypes) {
       if (!typeSelect) return;
       var currentVal = typeSelect.value;
-      var items = Array.isArray(allowedTypes) && allowedTypes.length > 0 ? allowedTypes : null;
 
       typeSelect.innerHTML = '';
-      if (!items) {
+      if (allowedTypes === null || allowedTypes === undefined) {
+        typeSelect.disabled = false;
+        if (openConfirmBtn) openConfirmBtn.disabled = false;
+        if (terminalAlert) terminalAlert.classList.add('d-none');
         allTypeOptions.forEach(function (opt) {
           var el = document.createElement('option');
           el.value = opt.value;
@@ -42,11 +45,27 @@
         return;
       }
 
-      items.forEach(function (opt, idx) {
+      if (Array.isArray(allowedTypes) && allowedTypes.length === 0) {
+        var emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '-- Không thể ban hành thêm quyết định (SV ở trạng thái cuối) --';
+        emptyOpt.selected = true;
+        emptyOpt.disabled = true;
+        typeSelect.appendChild(emptyOpt);
+        typeSelect.disabled = true;
+        if (openConfirmBtn) openConfirmBtn.disabled = true;
+        if (terminalAlert) terminalAlert.classList.remove('d-none');
+        return;
+      }
+
+      typeSelect.disabled = false;
+      if (openConfirmBtn) openConfirmBtn.disabled = false;
+      if (terminalAlert) terminalAlert.classList.add('d-none');
+      allowedTypes.forEach(function (opt, idx) {
         var el = document.createElement('option');
         el.value = opt.code;
         el.textContent = opt.label;
-        if (opt.code === currentVal || (idx === 0 && !items.some(function (i) { return i.code === currentVal; }))) {
+        if (opt.code === currentVal || (idx === 0 && !allowedTypes.some(function (i) { return i.code === currentVal; }))) {
           el.selected = true;
         }
         typeSelect.appendChild(el);
@@ -85,7 +104,7 @@
             document.getElementById('pvLopHC').textContent = data.maLopHC || '—';
             document.getElementById('pvTrangThai').textContent = data.trangThaiLabel || '—';
           }
-          if (Array.isArray(data.allowedTypes) && data.allowedTypes.length > 0) {
+          if (Array.isArray(data.allowedTypes)) {
             renderAllowedOptions(data.allowedTypes);
           } else {
             renderAllowedOptions(null);
@@ -151,6 +170,9 @@
       confirmSubmitBtn.addEventListener('click', function () {
         confirmSubmitBtn.disabled = true;
         form.submit();
+      });
+      window.addEventListener('pageshow', function () {
+        confirmSubmitBtn.disabled = false;
       });
     }
   });
