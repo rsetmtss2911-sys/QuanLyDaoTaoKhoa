@@ -22,10 +22,27 @@
                     th:text="|Tiết ${slot.tietBatDau}-${slot.tietKetThuc}|">Tiết 1-3</span>
               <span class="small fw-semibold" th:text="|P.${slot.phongHoc}|">P.301-G2</span>
             </div>
-            <div class="fw-semibold text-dark small" th:text="${slot.tenMon}">Môn học</div>
-            <div class="small text-muted">
-              <span class="font-monospace" th:text="${slot.maLHP}">LHP01</span>
-              <span th:if="${slot.tenGiangVien != null}" th:text="${' · ' + slot.tenGiangVien}"> · GV</span>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="flex-grow-1">
+                <div class="fw-semibold text-dark small" th:text="${slot.tenMon}">Môn học</div>
+                <div class="small text-muted">
+                  <span class="font-monospace" th:text="${slot.maLHP}">LHP01</span>
+                  <span th:if="${slot.tenGiangVien != null}" th:text="${' · ' + slot.tenGiangVien}"> · GV</span>
+                </div>
+              </div>
+              <form th:if="${adminMode}" th:action="@{/admin/xep-lich/delete}" method="post" class="flex-shrink-0"
+                    data-confirm="Bạn có chắc muốn xóa buổi giảng dạy này?">
+                <input type="hidden" name="maLHP" th:value="${slot.maLHP}"/>
+                <input type="hidden" name="thuTrongTuan" th:value="${slot.thuTrongTuan}"/>
+                <input type="hidden" name="tietBatDau" th:value="${slot.tietBatDau}"/>
+                <input type="hidden" name="currentHk" th:value="${currentHk}"/>
+                <input type="hidden" name="viewMode" th:value="${viewMode}"/>
+                <input type="hidden" name="currentPhong" th:value="${phongHoc}"/>
+                <input type="hidden" name="currentGv" th:value="${maGV}"/>
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" title="Xóa buổi học này" aria-label="Xóa buổi học này">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
             </div>
           </div>
         </div>

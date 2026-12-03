@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 @Controller
 @RequestMapping("/admin/quyet-dinh")
@@ -71,8 +72,15 @@ public class QuyetDinhHocVuAdminController {
         if (!result.hasErrors()) {
             try {
                 boolean scheduled = quyetDinhHocVuService.create(form);
-                String key = scheduled ? "decision.scheduled" : "decision.issued";
-                redirect.addFlashAttribute("flash", FlashMessage.success(key, form.getMaQuyetDinh()));
+                if (scheduled) {
+                    String effectiveDate = form.getNgayHieuLuc() != null
+                            ? form.getNgayHieuLuc().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                            : "";
+                    redirect.addFlashAttribute("flash", FlashMessage.success(
+                            "decision.scheduled", form.getMaQuyetDinh(), form.getMaSV(), effectiveDate));
+                } else {
+                    redirect.addFlashAttribute("flash", FlashMessage.success("decision.issued", form.getMaQuyetDinh()));
+                }
                 return "redirect:/admin/quyet-dinh";
             } catch (DuplicateResourceException ex) {
                 result.rejectValue("maQuyetDinh", ex.getMessageKey(), ex.getArgs(), null);

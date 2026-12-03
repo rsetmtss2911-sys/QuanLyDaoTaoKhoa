@@ -22,6 +22,9 @@
 
       var items = document.querySelectorAll('[data-dk-item]');
       var visibleDesktop = 0;
+      var visibleMobile = 0;
+      var hasDesktop = false;
+      var hasMobile = false;
 
       items.forEach(function (el) {
         var text = (el.dataset.search || '').toLowerCase();
@@ -36,13 +39,19 @@
 
         var show = matchesQuery && matchesDay && matchesSeat && matchesEligible;
         el.classList.toggle('d-none', !show);
-        if (show && el.tagName === 'TR') {
-          visibleDesktop++;
+        if (el.tagName === 'TR') {
+          hasDesktop = true;
+          if (show) visibleDesktop++;
+        } else {
+          hasMobile = true;
+          if (show) visibleMobile++;
         }
       });
 
       if (visibleCountEl) {
-        visibleCountEl.textContent = visibleDesktop + ' lớp';
+        var isDesktopViewport = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
+        var count = (isDesktopViewport && hasDesktop) ? visibleDesktop : (hasMobile ? visibleMobile : visibleDesktop);
+        visibleCountEl.textContent = count + ' lớp';
       }
     }
 
@@ -50,6 +59,7 @@
     if (dayFilter) dayFilter.addEventListener('change', applyFilter);
     if (seatOnlyCheck) seatOnlyCheck.addEventListener('change', applyFilter);
     if (eligibleOnlyCheck) eligibleOnlyCheck.addEventListener('change', applyFilter);
+    window.addEventListener('resize', applyFilter);
 
     tabButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -65,7 +75,12 @@
           selectedPane.classList.toggle('d-none', target === 'open');
           selectedPane.classList.toggle('d-md-block', target === 'open');
         }
+        if (target === 'open') {
+          applyFilter();
+        }
       });
     });
+
+    applyFilter();
   });
 })();

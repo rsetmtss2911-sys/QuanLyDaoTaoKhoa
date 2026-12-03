@@ -18,7 +18,7 @@ Tài liệu này lưu lại lộ trình cấu hình kết nối TLS bảo mật 
 ### Checklist lưu ý trước khi chuyển từ A → B
 1. **Tắt profile `dev` / `local`:** Xóa hoặc comment `spring.profiles.active=dev` và `db.trust-server-certificate=true` để `db.trust-server-certificate` quay về giá trị mặc định `false`.
 2. **Tắt khung tài khoản demo:** Đảm bảo `app.ui.show-demo-credentials=false` (không bật `true` trên môi trường thật).
-3. **Kiểm tra dữ liệu tài khoản mẫu:** Nếu trước đó bạn dùng profile `dev` khiến `DataInitializer` nạp các tài khoản kiểm thử vào database và bạn dùng lại chính database đó, hãy xóa hoặc đổi mật khẩu các tài khoản mẫu trước khi bàn giao/triển khai.
+3. **Kiểm tra dữ liệu tài khoản mẫu:** Nếu database đang dùng đã chạy script dữ liệu kiểm thử (`sql/INSERT_DATA_App_QLDTKhoa_v3.sql`), hãy xóa hoặc đổi mật khẩu các tài khoản mẫu trước khi bàn giao/triển khai.
 
 ---
 

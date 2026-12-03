@@ -83,7 +83,8 @@
     </div>
 
     <form id="gradeEntryForm" method="post"
-          th:action="@{/giang-vien/lop-hoc-phan/{id}/diem(id=${lop.maLHP})}">
+          th:action="@{/giang-vien/lop-hoc-phan/{id}/diem(id=${lop.maLHP})}"
+          th:with="canEdit=${lop.trangThaiLop.name() == 'DA_CHOT_DANH_SACH'}">
       <div class="table-responsive">
         <table id="gradeGridTable" class="table qd-table mb-0 align-middle"
                th:data-wqt="${lop.trongSoQT}"
@@ -125,14 +126,14 @@
                 <input type="checkbox" class="form-check-input input-camthi"
                        th:name="|entries[${stat.index}].camThi|"
                        th:checked="${r.camThi}" value="true" title="Đánh dấu cấm thi"
-                       th:disabled="${lop.trangThaiLop.name() != 'DA_CHOT_DANH_SACH'}">
+                       th:disabled="${!canEdit}">
               </td>
               <td>
                 <input type="text" class="form-control form-control-sm"
                        th:name="|entries[${stat.index}].lyDoCamThi|"
                        th:value="${r.lyDoCamThi}"
                        maxlength="255" placeholder="Lý do (nếu cấm thi)"
-                       th:readonly="${lop.trangThaiLop.name() != 'DA_CHOT_DANH_SACH'}">
+                       th:readonly="${!canEdit}">
               </td>
               <td class="text-center">
                 <input type="number" step="0.1" min="0" max="10"
@@ -140,7 +141,7 @@
                        data-col="qt"
                        th:name="|entries[${stat.index}].diemQuaTrinh|"
                        th:value="${r.diemQuaTrinh != null ? r.diemQuaTrinh : ''}"
-                       placeholder="—">
+                       th:readonly="${!canEdit}" placeholder="—">
               </td>
               <td class="text-center">
                 <input type="number" step="0.1" min="0" max="10"
@@ -148,13 +149,14 @@
                        data-col="gk"
                        th:name="|entries[${stat.index}].diemGiuaKy|"
                        th:value="${r.diemGiuaKy != null ? r.diemGiuaKy : ''}"
-                       placeholder="—">
+                       th:readonly="${!canEdit}" placeholder="—">
               </td>
               <td class="text-center">
                 <input type="number" step="0.1" min="0" max="10"
                        class="form-control form-control-sm text-center fw-semibold grade-input input-ck"
                        data-col="ck"
                        th:disabled="${r.camThi}"
+                       th:readonly="${!canEdit}"
                        th:name="|entries[${stat.index}].diemCuoiKy|"
                        th:value="${r.diemCuoiKy != null ? r.diemCuoiKy : ''}"
                        placeholder="—">
