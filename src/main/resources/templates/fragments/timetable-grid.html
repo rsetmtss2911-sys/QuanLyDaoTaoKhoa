@@ -73,10 +73,19 @@
       <tr th:each="tiet : ${#numbers.sequence(1, 5)}">
         <td class="timetable-period-col text-center fw-bold" th:text="|Tiết ${tiet}|">Tiết 1</td>
         <td th:each="thu : ${#numbers.sequence(2, 8)}"
-            th:classappend="${adminMode} ? 'timetable-cell-interactive' : ''"
-            th:attr="data-thu=${thu},data-tiet=${tiet}">
-          <div th:each="slot : ${slots}"
-               th:if="${slot.thuTrongTuan == thu and slot.tietBatDau <= tiet and slot.tietKetThuc >= tiet}">
+            th:with="cellSlots=${slots != null ? slots.?[thuTrongTuan == #vars.thu and tietBatDau <= #vars.tiet and tietKetThuc >= #vars.tiet] : null},
+                     isOccupied=${cellSlots != null and !cellSlots.isEmpty()},
+                     firstSlot=${isOccupied ? cellSlots[0] : null}"
+            th:classappend="${adminMode ? (isOccupied ? 'timetable-cell-interactive timetable-cell-occupied' : 'timetable-cell-interactive') : ''}"
+            th:attr="data-thu=${thu},
+                     data-tiet=${tiet},
+                     data-occupied=${adminMode ? isOccupied : null},
+                     data-slot-lhp=${adminMode and isOccupied ? firstSlot.maLHP : null},
+                     data-slot-mon=${adminMode and isOccupied ? firstSlot.tenMon : null},
+                     data-slot-room=${adminMode and isOccupied ? firstSlot.phongHoc : null},
+                     data-slot-gv=${adminMode and isOccupied ? firstSlot.tenGiangVien : null},
+                     data-slot-range=${adminMode and isOccupied ? (firstSlot.tietBatDau + '-' + firstSlot.tietKetThuc) : null}">
+          <div th:each="slot : ${cellSlots}">
             <div th:if="${slot.tietBatDau == tiet}"
                  class="timetable-slot timetable-slot-morning">
               <div class="timetable-slot-title" th:text="${slot.tenMon}">Môn học</div>
@@ -113,10 +122,19 @@
       <tr th:each="tiet : ${#numbers.sequence(6, 10)}">
         <td class="timetable-period-col text-center fw-bold" th:text="|Tiết ${tiet}|">Tiết 6</td>
         <td th:each="thu : ${#numbers.sequence(2, 8)}"
-            th:classappend="${adminMode} ? 'timetable-cell-interactive' : ''"
-            th:attr="data-thu=${thu},data-tiet=${tiet}">
-          <div th:each="slot : ${slots}"
-               th:if="${slot.thuTrongTuan == thu and slot.tietBatDau <= tiet and slot.tietKetThuc >= tiet}">
+            th:with="cellSlots=${slots != null ? slots.?[thuTrongTuan == #vars.thu and tietBatDau <= #vars.tiet and tietKetThuc >= #vars.tiet] : null},
+                     isOccupied=${cellSlots != null and !cellSlots.isEmpty()},
+                     firstSlot=${isOccupied ? cellSlots[0] : null}"
+            th:classappend="${adminMode ? (isOccupied ? 'timetable-cell-interactive timetable-cell-occupied' : 'timetable-cell-interactive') : ''}"
+            th:attr="data-thu=${thu},
+                     data-tiet=${tiet},
+                     data-occupied=${adminMode ? isOccupied : null},
+                     data-slot-lhp=${adminMode and isOccupied ? firstSlot.maLHP : null},
+                     data-slot-mon=${adminMode and isOccupied ? firstSlot.tenMon : null},
+                     data-slot-room=${adminMode and isOccupied ? firstSlot.phongHoc : null},
+                     data-slot-gv=${adminMode and isOccupied ? firstSlot.tenGiangVien : null},
+                     data-slot-range=${adminMode and isOccupied ? (firstSlot.tietBatDau + '-' + firstSlot.tietKetThuc) : null}">
+          <div th:each="slot : ${cellSlots}">
             <div th:if="${slot.tietBatDau == tiet}"
                  class="timetable-slot timetable-slot-afternoon">
               <div class="timetable-slot-title" th:text="${slot.tenMon}">Môn học</div>
@@ -153,10 +171,19 @@
       <tr th:each="tiet : ${#numbers.sequence(11, 15)}">
         <td class="timetable-period-col text-center fw-bold" th:text="|Tiết ${tiet}|">Tiết 11</td>
         <td th:each="thu : ${#numbers.sequence(2, 8)}"
-            th:classappend="${adminMode} ? 'timetable-cell-interactive' : ''"
-            th:attr="data-thu=${thu},data-tiet=${tiet}">
-          <div th:each="slot : ${slots}"
-               th:if="${slot.thuTrongTuan == thu and slot.tietBatDau <= tiet and slot.tietKetThuc >= tiet}">
+            th:with="cellSlots=${slots != null ? slots.?[thuTrongTuan == #vars.thu and tietBatDau <= #vars.tiet and tietKetThuc >= #vars.tiet] : null},
+                     isOccupied=${cellSlots != null and !cellSlots.isEmpty()},
+                     firstSlot=${isOccupied ? cellSlots[0] : null}"
+            th:classappend="${adminMode ? (isOccupied ? 'timetable-cell-interactive timetable-cell-occupied' : 'timetable-cell-interactive') : ''}"
+            th:attr="data-thu=${thu},
+                     data-tiet=${tiet},
+                     data-occupied=${adminMode ? isOccupied : null},
+                     data-slot-lhp=${adminMode and isOccupied ? firstSlot.maLHP : null},
+                     data-slot-mon=${adminMode and isOccupied ? firstSlot.tenMon : null},
+                     data-slot-room=${adminMode and isOccupied ? firstSlot.phongHoc : null},
+                     data-slot-gv=${adminMode and isOccupied ? firstSlot.tenGiangVien : null},
+                     data-slot-range=${adminMode and isOccupied ? (firstSlot.tietBatDau + '-' + firstSlot.tietKetThuc) : null}">
+          <div th:each="slot : ${cellSlots}">
             <div th:if="${slot.tietBatDau == tiet}"
                  class="timetable-slot timetable-slot-evening">
               <div class="timetable-slot-title" th:text="${slot.tenMon}">Môn học</div>

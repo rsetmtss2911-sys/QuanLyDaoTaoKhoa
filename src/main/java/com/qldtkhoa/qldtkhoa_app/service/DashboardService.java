@@ -3,6 +3,7 @@ package com.qldtkhoa.qldtkhoa_app.service;
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
 import com.qldtkhoa.qldtkhoa_app.dto.*;
 import com.qldtkhoa.qldtkhoa_app.entity.*;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiSinhVien;
 import com.qldtkhoa.qldtkhoa_app.entity.view.BangDiemSinhVienView;
@@ -33,6 +34,7 @@ public class DashboardService {
     private final BangDiemSinhVienViewRepository bangDiemViewRepository;
     private final AcademicPolicy academicPolicy;
     private final HocLucService hocLucService;
+    private final ChuongTrinhDaoTaoService chuongTrinhDaoTaoService;
 
     public DashboardService(
             SinhVienRepository sinhVienRepository,
@@ -49,7 +51,8 @@ public class DashboardService {
             LichGiangDayRepository lichGiangDayRepository,
             BangDiemSinhVienViewRepository bangDiemViewRepository,
             AcademicPolicy academicPolicy,
-            HocLucService hocLucService) {
+            HocLucService hocLucService,
+            ChuongTrinhDaoTaoService chuongTrinhDaoTaoService) {
         this.sinhVienRepository = sinhVienRepository;
         this.giangVienRepository = giangVienRepository;
         this.lopHocPhanRepository = lopHocPhanRepository;
@@ -65,6 +68,7 @@ public class DashboardService {
         this.bangDiemViewRepository = bangDiemViewRepository;
         this.academicPolicy = academicPolicy;
         this.hocLucService = hocLucService;
+        this.chuongTrinhDaoTaoService = chuongTrinhDaoTaoService;
     }
 
     public AdminDashboardView getAdminDashboard(String maHK) {
@@ -182,7 +186,7 @@ public class DashboardService {
 
         List<LichGiangDay> schedules = termCode.isEmpty()
                 ? List.of()
-                : lichGiangDayRepository.findLecturerWeeklyTimetable(maNS, termCode);
+                : lichGiangDayRepository.findLecturerWeeklyTimetable(maNS, termCode, TrangThaiLop.DA_HUY);
 
         List<TimetableSlot> weeklySchedule = schedules.stream()
                 .map(s -> new TimetableSlot(
@@ -224,13 +228,25 @@ public class DashboardService {
         SinhVien sv = sinhVienRepository.findByIdWithDetails(maSV)
                 .orElseThrow(() -> new ResourceNotFoundException("sinhvien.notFound", maSV));
 
-        List<HocKyNamHoc> hocKys = hocKyService.findAll();
+        Integer namBatDau = (sv.getLopHanhChinh() != null && sv.getLopHanhChinh().getKhoaNhapHoc() != null)
+                ? sv.getLopHanhChinh().getKhoaNhapHoc().getNamBatDau()
+                : null;
+        List<HocKyNamHoc> hocKys = hocKyService.findTermsForStudentUpToCurrent(namBatDau);
         HocKyNamHoc currentTerm = null;
         if (maHK != null && !maHK.isBlank()) {
-            currentTerm = hocKyService.getOrThrow(maHK);
-        } else {
-            currentTerm = hocKyService.getCurrentTerm();
-            if (currentTerm == null && !hocKys.isEmpty()) {
+            currentTerm = hocKys.stream()
+                    .filter(hk -> maHK.equals(hk.getMaHK()))
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (currentTerm == null && !hocKys.isEmpty()) {
+            HocKyNamHoc systemCurrent = hocKyService.getCurrentTerm();
+            if (systemCurrent != null) {
+                currentTerm = hocKys.stream()
+                        .filter(hk -> systemCurrent.getMaHK().equals(hk.getMaHK()))
+                        .findFirst()
+                        .orElse(hocKys.get(0));
+            } else {
                 currentTerm = hocKys.get(0);
             }
         }
@@ -253,7 +269,12 @@ public class DashboardService {
 
         List<LichGiangDay> schedules = termCode.isEmpty()
                 ? List.of()
-                : lichGiangDayRepository.findStudentWeeklyTimetable(maSV, termCode);
+                : lichGiangDayRepository.findStudentWeeklyTimetable(
+                        maSV,
+                        termCode,
+                        List.of(TrangThaiDangKy.HOP_LE, TrangThaiDangKy.CAM_THI),
+                        TrangThaiLop.DA_HUY
+                );
 
         List<TimetableSlot> weeklySchedule = schedules.stream()
                 .map(s -> new TimetableSlot(
@@ -291,6 +312,12 @@ public class DashboardService {
         String emailCoVan = (sv.getLopHanhChinh() != null && sv.getLopHanhChinh().getCoVan() != null && sv.getLopHanhChinh().getCoVan().getNhanSu() != null && sv.getLopHanhChinh().getCoVan().getNhanSu().getTaiKhoan() != null)
                 ? sv.getLopHanhChinh().getCoVan().getNhanSu().getTaiKhoan().getEmail() : "—";
 
+        int effectiveMinCredits = chuongTrinhDaoTaoService.computeEffectiveMinCredits(
+                maSV,
+                currentTerm != null ? currentTerm.getMaHK() : maHK,
+                currentTerm != null ? currentTerm.getNgayBatDau() : null
+        );
+
         return new SinhVienDashboardView(
                 sv.getMaSV(),
                 sv.getHoTen(),
@@ -306,7 +333,7 @@ public class DashboardService {
                 termName,
                 hocKys,
                 registeredCredits,
-                academicPolicy.minCreditsPerTerm(),
+                effectiveMinCredits,
                 academicPolicy.maxCreditsPerTerm(),
                 totalCumulativeCredits,
                 cumulativeGpa,

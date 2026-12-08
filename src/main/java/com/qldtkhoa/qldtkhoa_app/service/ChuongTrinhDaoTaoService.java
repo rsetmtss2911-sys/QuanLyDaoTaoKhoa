@@ -1,6 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
+import com.qldtkhoa.qldtkhoa_app.dto.CTDTBatchUpdateForm;
 import com.qldtkhoa.qldtkhoa_app.dto.CTDTForm;
 import com.qldtkhoa.qldtkhoa_app.dto.CTDTRow;
 import com.qldtkhoa.qldtkhoa_app.dto.KhoiProgressRow;
@@ -21,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -178,6 +180,125 @@ public class ChuongTrinhDaoTaoService {
         );
     }
 
+    /**
+     * Tính mức tín chỉ tối thiểu áp dụng cho sinh viên tại học kỳ {@code targetMaHK}.
+     * Nếu tổng tín chỉ CTĐT còn lại (sau khi trừ các môn đã đạt và các môn đang học ở các kỳ trước {@code targetMaHK})
+     * nhỏ hơn {@code policy.minCreditsPerTerm()} (ví dụ HK8 chỉ còn 12 TC ĐATN + TTTN), trả về đúng số tín chỉ còn lại.
+     */
+    public int computeEffectiveMinCredits(String maSV, String targetMaHK, LocalDate targetTermStart) {
+        int policyMin = academicPolicy.minCreditsPerTerm();
+        if (maSV == null || maSV.isBlank()) {
+            return policyMin;
+        }
+        SinhVien sv = sinhVienRepository.findByIdWithDetails(maSV)
+                .or(() -> sinhVienRepository.findById(maSV))
+                .orElse(null);
+        if (sv == null || sv.getLopHanhChinh() == null
+                || sv.getLopHanhChinh().getNganhHoc() == null
+                || sv.getLopHanhChinh().getKhoaNhapHoc() == null) {
+            return policyMin;
+        }
+
+        String maNganh = sv.getLopHanhChinh().getNganhHoc().getMaNganh();
+        String maKhoaHoc = sv.getLopHanhChinh().getKhoaNhapHoc().getMaKhoaHoc();
+        List<CTDTRow> curriculum = findByNganhAndKhoa(maNganh, maKhoaHoc);
+        if (curriculum.isEmpty()) {
+            return policyMin;
+        }
+
+        Map<KhoiKienThuc, Integer> quotaMap = loadExplicitQuotas(maNganh, maKhoaHoc);
+        Set<String> expectedCompleted = new HashSet<>();
+
+        double passScore = academicPolicy.passScore();
+        for (BangDiemSinhVienView g : bangDiemViewRepository.findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc(maSV)) {
+            if (g.getTrangThaiLop() != TrangThaiLop.DA_HUY
+                    && g.getTrangThaiDangKy() != TrangThaiDangKy.CAM_THI
+                    && g.getMaMon() != null
+                    && g.getDiemTong() != null
+                    && g.getDiemTong() >= passScore) {
+                expectedCompleted.add(g.getMaMon());
+            }
+        }
+
+        for (DangKyHocPhan dk : dangKyHocPhanRepository.findBySinhVien_MaSV(maSV)) {
+            if (dk.getTrangThaiDangKy() != TrangThaiDangKy.HOP_LE || dk.getLopHocPhan() == null) {
+                continue;
+            }
+            LopHocPhan lhp = dk.getLopHocPhan();
+            if (lhp.getTrangThaiLop() == TrangThaiLop.DA_HUY || lhp.getTrangThaiLop() == TrangThaiLop.DA_KHOA_DIEM) {
+                continue;
+            }
+            HocKyNamHoc hk = lhp.getHocKy();
+            if (hk != null && targetMaHK != null && targetMaHK.equals(hk.getMaHK())) {
+                continue;
+            }
+            if (targetTermStart != null && hk != null && hk.getNgayBatDau() != null
+                    && !hk.getNgayBatDau().isBefore(targetTermStart)) {
+                continue;
+            }
+            if (lhp.getMonHoc() != null && lhp.getMonHoc().getMaMon() != null) {
+                expectedCompleted.add(lhp.getMonHoc().getMaMon());
+            }
+        }
+
+        boolean hasExplicitQuotas = !quotaMap.isEmpty();
+        int totalCurriculumCredits = 0;
+        int expectedCompletedCredits = 0;
+
+        for (KhoiKienThuc khoi : KhoiKienThuc.values()) {
+            int reqMandatory = 0;
+            int expectedMandatory = 0;
+            int sumElectiveInCatalog = 0;
+            int rawExpectedElective = 0;
+            boolean hasAnyCourseInBlock = false;
+
+            for (CTDTRow c : curriculum) {
+                if (c.khoiKienThuc() != khoi) {
+                    continue;
+                }
+                hasAnyCourseInBlock = true;
+                int tc = c.soTinChi() != null ? c.soTinChi() : 0;
+                boolean covered = expectedCompleted.contains(c.maMon());
+                if (c.loaiHocPhan() == LoaiHocPhan.TU_CHON) {
+                    sumElectiveInCatalog += tc;
+                    if (covered) {
+                        rawExpectedElective += tc;
+                    }
+                } else {
+                    reqMandatory += tc;
+                    if (covered) {
+                        expectedMandatory += tc;
+                    }
+                }
+            }
+
+            int minElective = hasExplicitQuotas ? quotaMap.getOrDefault(khoi, 0) : sumElectiveInCatalog;
+            if (!hasAnyCourseInBlock && minElective == 0) {
+                continue;
+            }
+
+            int expectedElective = minElective > 0 ? Math.min(rawExpectedElective, minElective) : 0;
+            totalCurriculumCredits += reqMandatory + minElective;
+            expectedCompletedCredits += expectedMandatory + expectedElective;
+        }
+
+        if (totalCurriculumCredits <= 0) {
+            return policyMin;
+        }
+        int remaining = Math.max(0, totalCurriculumCredits - expectedCompletedCredits);
+        return remaining < policyMin ? remaining : policyMin;
+    }
+
+    private Map<KhoiKienThuc, Integer> loadExplicitQuotas(String maNganh, String maKhoaHoc) {
+        Map<KhoiKienThuc, Integer> quotaMap = new EnumMap<>(KhoiKienThuc.class);
+        for (DinhMucCTDT dm : dinhMucCTDTRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHoc(maNganh, maKhoaHoc)) {
+            if (dm.getKhoiKienThuc() != null) {
+                quotaMap.put(dm.getKhoiKienThuc(), dm.getTinChiTuChonToiThieu() != null ? dm.getTinChiTuChonToiThieu() : 0);
+            }
+        }
+        return quotaMap;
+    }
+
     public List<CTDTRow> findByNganhAndKhoa(String maNganh, String maKhoaHoc) {
         if (maNganh == null || maKhoaHoc == null || maNganh.isBlank() || maKhoaHoc.isBlank()) {
             return List.of();
@@ -263,6 +384,38 @@ public class ChuongTrinhDaoTaoService {
         ctdt.setLoaiHocPhan(form.getLoaiHocPhan());
         ctdt.setHocKyChuan(form.getHocKyChuan());
         chuongTrinhDaoTaoRepository.save(ctdt);
+    }
+
+    @Transactional
+    public int updateCoursesBatch(CTDTBatchUpdateForm form) {
+        if (form == null || form.getItems() == null || form.getItems().isEmpty()) {
+            return 0;
+        }
+        int updated = 0;
+        List<ChuongTrinhDaoTao> changed = new ArrayList<>();
+        for (CTDTBatchUpdateForm.CTDTBatchItem item : form.getItems()) {
+            if (item == null || item.getMaMon() == null || item.getMaMon().isBlank()) {
+                continue;
+            }
+            ChuongTrinhDaoTaoId id = new ChuongTrinhDaoTaoId(
+                    form.getMaNganh(), form.getMaKhoaHoc(), item.getMaMon().trim());
+            ChuongTrinhDaoTao ctdt = chuongTrinhDaoTaoRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("ctdt.notFound", item.getMaMon()));
+            boolean isDifferent = !Objects.equals(ctdt.getHocKyChuan(), item.getHocKyChuan())
+                    || ctdt.getLoaiHocPhan() != item.getLoaiHocPhan()
+                    || ctdt.getKhoiKienThuc() != item.getKhoiKienThuc();
+            if (isDifferent) {
+                ctdt.setHocKyChuan(item.getHocKyChuan());
+                ctdt.setLoaiHocPhan(item.getLoaiHocPhan());
+                ctdt.setKhoiKienThuc(item.getKhoiKienThuc());
+                changed.add(ctdt);
+                updated++;
+            }
+        }
+        if (!changed.isEmpty()) {
+            chuongTrinhDaoTaoRepository.saveAllAndFlush(changed);
+        }
+        return updated;
     }
 
     @Transactional

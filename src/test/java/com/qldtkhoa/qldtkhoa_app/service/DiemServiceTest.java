@@ -222,7 +222,7 @@ class DiemServiceTest {
         when(v2.getDiemTong()).thenReturn(3.0);
         when(v2.getTinhVaoGPA()).thenReturn(true);
 
-        when(bangDiemViewRepository.findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc("SV001"))
+        when(bangDiemViewRepository.findById_MaSVOrderByNamHocAscMaHKAscTenMonAsc("SV001"))
                 .thenReturn(List.of(v1, v2));
 
         var response = diemService.getTranscriptView("SV001");

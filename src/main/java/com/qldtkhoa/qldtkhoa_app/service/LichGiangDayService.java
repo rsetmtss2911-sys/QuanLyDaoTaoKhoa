@@ -12,6 +12,7 @@ import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
 import com.qldtkhoa.qldtkhoa_app.repository.DangKyHocPhanRepository;
 import com.qldtkhoa.qldtkhoa_app.repository.LichGiangDayRepository;
 import com.qldtkhoa.qldtkhoa_app.repository.LopHocPhanRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,25 +25,78 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class LichGiangDayService {
 
+    private static final List<TrangThaiDangKy> ACTIVE_REG_STATUSES =
+            List.of(TrangThaiDangKy.HOP_LE, TrangThaiDangKy.CAM_THI);
+
     private final LichGiangDayRepository lichGiangDayRepository;
     private final DangKyHocPhanRepository dangKyHocPhanRepository;
     private final LopHocPhanRepository lopHocPhanRepository;
+    private final HocKyService hocKyService;
+    private final AuditService auditService;
 
     public LichGiangDayService(LichGiangDayRepository lichGiangDayRepository,
                                DangKyHocPhanRepository dangKyHocPhanRepository,
                                LopHocPhanRepository lopHocPhanRepository) {
+        this(lichGiangDayRepository, dangKyHocPhanRepository, lopHocPhanRepository, null, null);
+    }
+
+    @Autowired
+    public LichGiangDayService(LichGiangDayRepository lichGiangDayRepository,
+                               DangKyHocPhanRepository dangKyHocPhanRepository,
+                               LopHocPhanRepository lopHocPhanRepository,
+                               HocKyService hocKyService,
+                               AuditService auditService) {
         this.lichGiangDayRepository = lichGiangDayRepository;
         this.dangKyHocPhanRepository = dangKyHocPhanRepository;
         this.lopHocPhanRepository = lopHocPhanRepository;
+        this.hocKyService = hocKyService;
+        this.auditService = auditService;
+    }
+
+    public long countPurgeableOldSchedules() {
+        if (hocKyService == null) {
+            return 0L;
+        }
+        List<String> expiredTermIds = hocKyService.findExpiredScheduleTermIds();
+        if (expiredTermIds.isEmpty()) {
+            return 0L;
+        }
+        return lichGiangDayRepository.countByLopHocPhan_HocKy_MaHKIn(expiredTermIds);
+    }
+
+    @Transactional
+    public int purgeOldSchedules(String actor) {
+        if (hocKyService == null) {
+            return 0;
+        }
+        List<String> expiredTermIds = hocKyService.findExpiredScheduleTermIds();
+        if (expiredTermIds.isEmpty()) {
+            return 0;
+        }
+        int deleted = lichGiangDayRepository.deleteByHocKyIds(expiredTermIds);
+        if (deleted > 0 && auditService != null) {
+            auditService.logAs(
+                    actor,
+                    "PURGE_OLD_SCHEDULES",
+                    "LichGiangDay",
+                    String.join(",", expiredTermIds),
+                    deleted + " ca học",
+                    "0 ca học",
+                    "Dọn lịch giảng dạy quá khứ (> 2 kỳ), giữ nguyên Lớp HP và Điểm"
+            );
+        }
+        return deleted;
     }
 
     public List<TimetableSlot> getLecturerTimetable(String maNS, String maHK) {
-        List<LichGiangDay> schedules = lichGiangDayRepository.findLecturerWeeklyTimetable(maNS, maHK);
+        List<LichGiangDay> schedules = lichGiangDayRepository.findLecturerWeeklyTimetable(
+                maNS, maHK, TrangThaiLop.DA_HUY);
         return schedules.stream().map(this::toSlot).toList();
     }
 
     public List<TimetableSlot> getStudentTimetable(String maSV, String maHK) {
-        List<LichGiangDay> schedules = lichGiangDayRepository.findStudentWeeklyTimetable(maSV, maHK);
+        List<LichGiangDay> schedules = lichGiangDayRepository.findStudentWeeklyTimetable(
+                maSV, maHK, ACTIVE_REG_STATUSES, TrangThaiLop.DA_HUY);
         if (schedules == null) {
             schedules = List.of();
         }
@@ -88,7 +142,8 @@ public class LichGiangDayService {
     }
 
     public List<TimetableSlot> getRoomTimetable(String phongHoc, String maHK) {
-        List<LichGiangDay> schedules = lichGiangDayRepository.findRoomWeeklyTimetable(phongHoc, maHK);
+        List<LichGiangDay> schedules = lichGiangDayRepository.findRoomWeeklyTimetable(
+                phongHoc, maHK, TrangThaiLop.DA_HUY);
         return schedules.stream().map(this::toSlot).toList();
     }
 
@@ -129,7 +184,7 @@ public class LichGiangDayService {
     }
 
     public List<LopHocPhan> getUnscheduledSections(String maHK) {
-        return lopHocPhanRepository.findUnscheduledSections(maHK);
+        return lopHocPhanRepository.findUnscheduledSections(maHK, TrangThaiLop.DA_HUY);
     }
 
     public List<LopHocPhanOptionRow> getUnscheduledSectionOptions(String maHK) {
@@ -137,7 +192,7 @@ public class LichGiangDayService {
     }
 
     public List<LopHocPhan> getActiveSections(String maHK) {
-        return lopHocPhanRepository.findActiveSectionsByHocKy(maHK);
+        return lopHocPhanRepository.findActiveSectionsByHocKy(maHK, TrangThaiLop.DA_HUY);
     }
 
     public List<LopHocPhanOptionRow> getActiveSectionOptions(String maHK) {

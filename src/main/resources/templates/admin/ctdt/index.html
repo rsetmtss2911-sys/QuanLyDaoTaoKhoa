@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{layout/base :: layout(~{::title}, ~{::main}, ~{})}">
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main}, ~{::#pageScripts})}">
 <head>
   <title>Khung Chương trình Đào tạo (CTĐT) · QLĐT Khoa</title>
 </head>
@@ -172,7 +172,11 @@
                 </span>
               </td>
             </tr>
-            <tr class="collapse bg-light" th:id="|editRow-${stat.index}|"
+            <tr class="collapse bg-light ctdt-edit-row" th:id="|editRow-${stat.index}|"
+                th:attr="data-mamon=${r.maMon},
+                         data-orig-hk=${r.hocKyChuan},
+                         data-orig-loai=${r.loaiHocPhan != null ? r.loaiHocPhan.name() : ''},
+                         data-orig-khoi=${r.khoiKienThuc != null ? r.khoiKienThuc.name() : ''}"
                 sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')">
               <td colspan="7">
                 <form method="post" th:action="@{/admin/ctdt/update}" class="row g-2 align-items-center py-1">
@@ -183,20 +187,20 @@
                     Sửa: <span th:text="${r.maMon + ' — ' + r.tenMon}">INT2204</span>
                   </div>
                   <div class="col-md-2">
-                    <select name="hocKyChuan" class="form-select form-select-sm" aria-label="Học kỳ chuẩn">
+                    <select name="hocKyChuan" class="form-select form-select-sm ctdt-edit-hk" aria-label="Học kỳ chuẩn">
                       <option th:each="i : ${#numbers.sequence(1, 10)}" th:value="${i}"
                               th:text="${'Học kỳ ' + i}" th:selected="${i == r.hocKyChuan}">Học kỳ 1</option>
                     </select>
                   </div>
                   <div class="col-md-2">
-                    <select name="loaiHocPhan" class="form-select form-select-sm" aria-label="Loại học phần">
+                    <select name="loaiHocPhan" class="form-select form-select-sm ctdt-edit-loai" aria-label="Loại học phần">
                       <option th:each="l : ${loaiHocPhans}"
                               th:value="${l.name()}" th:text="${l.label}"
                               th:selected="${l == r.loaiHocPhan}">Bắt buộc</option>
                     </select>
                   </div>
                   <div class="col-md-3">
-                    <select name="khoiKienThuc" class="form-select form-select-sm" aria-label="Khối kiến thức">
+                    <select name="khoiKienThuc" class="form-select form-select-sm ctdt-edit-khoi" aria-label="Khối kiến thức">
                       <option th:each="k : ${khoiKienThucs}"
                               th:value="${k.name()}" th:text="${k.label}"
                               th:selected="${k == r.khoiKienThuc}">Cơ sở ngành</option>
@@ -315,6 +319,35 @@
       </div>
     </div>
   </div>
+  <!-- Thanh Sticky lưu hàng loạt khi mở/sửa từ 2 học phần trở lên -->
+  <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')"
+       id="ctdtBatchStickyBar"
+       class="qd-sticky-save-bar d-none"
+       role="region"
+       aria-label="Lưu hàng loạt chương trình đào tạo">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-layers-fill text-primary fs-5"></i>
+        <span id="ctdtBatchSummary" class="fw-semibold text-dark small">Đang chỉnh sửa 0 học phần</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" id="btnCtdtBatchReset" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-counterclockwise me-1"></i> Hủy thay đổi
+        </button>
+        <button type="button" id="btnCtdtBatchSave" class="btn btn-sm btn-success px-3">
+          <i class="bi bi-floppy2-fill me-1"></i> Lưu tất cả thay đổi
+        </button>
+      </div>
+    </div>
+    <form id="ctdtBatchForm" method="post" th:action="@{/admin/ctdt/update-batch}" class="d-none">
+      <input type="hidden" name="maNganh" th:value="${currentNganh}">
+      <input type="hidden" name="maKhoaHoc" th:value="${currentKhoa}">
+      <div id="ctdtBatchInputs"></div>
+    </form>
+  </div>
 </main>
+<th:block id="pageScripts">
+  <script th:src="@{/js/ctdt-batch.js}"></script>
+</th:block>
 </body>
 </html>

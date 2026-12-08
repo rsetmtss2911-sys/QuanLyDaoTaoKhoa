@@ -1,6 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.web;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
+import com.qldtkhoa.qldtkhoa_app.config.RegistrationExecutionEngine;
 import com.qldtkhoa.qldtkhoa_app.config.SecurityConfig;
 import com.qldtkhoa.qldtkhoa_app.controller.giangvien.GiangVienCoVanController;
 import com.qldtkhoa.qldtkhoa_app.controller.giangvien.GiangVienDashboardController;
@@ -44,6 +45,7 @@ import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiSinhVien;
 import com.qldtkhoa.qldtkhoa_app.entity.view.BangDiemSinhVienView;
+import com.qldtkhoa.qldtkhoa_app.exception.BusinessRuleException;
 import com.qldtkhoa.qldtkhoa_app.security.AppUserPrincipal;
 import com.qldtkhoa.qldtkhoa_app.service.ChuongTrinhDaoTaoService;
 import com.qldtkhoa.qldtkhoa_app.service.DangKyHocPhanService;
@@ -55,6 +57,7 @@ import com.qldtkhoa.qldtkhoa_app.service.LichGiangDayService;
 import com.qldtkhoa.qldtkhoa_app.service.LopHanhChinhService;
 import com.qldtkhoa.qldtkhoa_app.service.LopHocPhanService;
 import com.qldtkhoa.qldtkhoa_app.service.QuyetDinhHocVuService;
+import com.qldtkhoa.qldtkhoa_app.service.RegistrationRoutingService;
 import com.qldtkhoa.qldtkhoa_app.service.SinhVienService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -77,11 +80,18 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -135,6 +145,8 @@ class LecturerAndStudentViewsWebMvcTest {
     private QuyetDinhHocVuService quyetDinhHocVuService;
     @MockitoBean
     private DangKyHocPhanService dangKyHocPhanService;
+    @MockitoBean
+    private RegistrationRoutingService registrationRoutingService;
 
     private AppUserPrincipal lecturerPrincipal() {
         return new AppUserPrincipal("gv01@qldt.edu.vn", "x", "GIANG_VIEN", true, "TS. Nguyễn Văn A", "GV01", null, true);
@@ -242,7 +254,8 @@ class LecturerAndStudentViewsWebMvcTest {
                 .andExpect(view().name("giangvien/dashboard"))
                 .andReturn());
 
-        when(hocKyService.findAllOptions()).thenReturn(sampleHocKyOptions());
+        when(hocKyService.findRecentTimetableTermOptionsForStudent(2023)).thenReturn(sampleHocKyOptions());
+        when(hocKyService.findRegistrationTermOptionsForStudent(2023)).thenReturn(sampleHocKyOptions());
         when(hocKyService.getCurrentTermOption()).thenReturn(sampleHocKyOptions().get(0));
         when(lopHocPhanService.findByLecturerAndTerm("GV01", "HK1_2025")).thenReturn(sections);
 
@@ -265,6 +278,7 @@ class LecturerAndStudentViewsWebMvcTest {
                 .andExpect(view().name("giangvien/lop-hoc-phan/diem"))
                 .andReturn());
 
+        when(hocKyService.findRecentTimetableTermOptions(false)).thenReturn(sampleHocKyOptions());
         when(lichGiangDayService.getLecturerTimetable("GV01", "HK1_2025")).thenReturn(sampleSlots());
         for (String path : List.of("/giang-vien/lich-giang-day", "/giang-vien/thoi-khoa-bieu")) {
             String tkbHtml = assertCleanHtml(mockMvc.perform(get(path).with(user(gv)))
@@ -338,7 +352,8 @@ class LecturerAndStudentViewsWebMvcTest {
                 .andExpect(view().name("sinhvien/dashboard"))
                 .andReturn());
 
-        when(hocKyService.findAllOptions()).thenReturn(sampleHocKyOptions());
+        when(hocKyService.findRecentTimetableTermOptionsForStudent(2023)).thenReturn(sampleHocKyOptions());
+        when(hocKyService.findRegistrationTermOptionsForStudent(2023)).thenReturn(sampleHocKyOptions());
         when(hocKyService.getCurrentTermOption()).thenReturn(sampleHocKyOptions().get(0));
         when(sinhVienService.getDetailView("SV01")).thenReturn(sampleStudentDetail());
         when(dangKyHocPhanService.getAvailableSections("SV01", "HK1_2025")).thenReturn(List.of(
@@ -347,6 +362,7 @@ class LecturerAndStudentViewsWebMvcTest {
                 new DangKyItemRow("INT3306_1", "INT3306", "Phát triển Web", 3, "ThS. Phạm Văn D", 50, 50, "T5 (1-3) 401-G2", TrangThaiLop.CHO_MO, false, false, false, "Lớp đã đủ sĩ số tối đa", null)
         ));
         when(dangKyHocPhanService.getSelectedCourses("SV01", "HK1_2025")).thenReturn(selectedCourses);
+        when(chuongTrinhDaoTaoService.computeEffectiveMinCredits(eq("SV01"), eq("HK1_2025"), any())).thenReturn(16);
 
         assertCleanHtml(mockMvc.perform(get("/sinh-vien/dang-ky-hoc-phan").with(user(sv)))
                 .andExpect(status().isOk())
@@ -365,8 +381,16 @@ class LecturerAndStudentViewsWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("sinhvien/thoi-khoa-bieu"))
                 .andReturn());
+        assertThat(svTkbHtml).contains("timetable-table");
         assertThat(svTkbHtml).contains("Lập trình OOP");
         assertThat(svTkbHtml).contains("301-G2");
+
+        when(lichGiangDayService.getStudentTimetable("SV01", "HK1_2025")).thenReturn(List.of());
+        String unscheduledOnlyTkbHtml = assertCleanHtml(mockMvc.perform(get("/sinh-vien/thoi-khoa-bieu").with(user(sv)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sinhvien/thoi-khoa-bieu"))
+                .andReturn());
+        assertThat(unscheduledOnlyTkbHtml).contains("timetable-table");
 
         BangDiemSinhVienResponse svTranscript = sampleTranscriptResponse();
         when(diemService.getTranscriptView("SV01")).thenReturn(svTranscript);
@@ -383,6 +407,16 @@ class LecturerAndStudentViewsWebMvcTest {
         assertThat(emptyMapTienDoHtml).contains("Đã tích lũy");
         assertThat(emptyMapTienDoHtml).contains("Chưa học");
 
+        when(chuongTrinhDaoTaoService.getTienDoCTDT("SV01")).thenReturn(
+                sampleTienDo(Map.of("INT2204", "DA_TICH_LUY", "INT2211", "DANG_HOC")));
+        String inProgressTienDoHtml = assertCleanHtml(mockMvc.perform(get("/sinh-vien/tien-do-ctdt").with(user(sv)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sinhvien/tien-do-ctdt"))
+                .andReturn());
+        assertThat(inProgressTienDoHtml).contains("qd-status qd-status--info");
+        assertThat(inProgressTienDoHtml).contains("Đang học");
+        assertThat(inProgressTienDoHtml).doesNotContain("bg-info text-dark");
+
         when(quyetDinhHocVuService.findBySinhVien("SV01")).thenReturn(decisions);
         for (String path : List.of("/sinh-vien/quyet-dinh", "/sinh-vien/quyet-dinh-hoc-vu")) {
             assertCleanHtml(mockMvc.perform(get(path).with(user(sv)))
@@ -390,5 +424,72 @@ class LecturerAndStudentViewsWebMvcTest {
                     .andExpect(view().name("sinhvien/quyet-dinh"))
                     .andReturn());
         }
+    }
+
+    @Test
+    @DisplayName("SINH_VIEN: Màn hình đăng ký kỳ cuối (HK8 - 12 TC) miễn cảnh báo 16 TC khi đủ 12/12 TC và cảnh báo khi 10/12 TC")
+    void studentRegistration_finalTermExemption_rendersGreenAt12AndWarningAt10() throws Exception {
+        AppUserPrincipal sv = studentPrincipal();
+        when(hocKyService.findRegistrationTermOptionsForStudent(2023))
+                .thenReturn(List.of(new HocKyOptionRow("HK2_2026", "Học kỳ 2", 2026)));
+        when(hocKyService.findAll()).thenReturn(List.of(
+                new HocKyNamHoc("HK2_2026", "Học kỳ 2", 2026, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 6, 20))
+        ));
+        when(sinhVienService.getDetailView("SV01")).thenReturn(sampleStudentDetail());
+        when(dangKyHocPhanService.getAvailableSections("SV01", "HK2_2026")).thenReturn(List.of());
+        when(chuongTrinhDaoTaoService.computeEffectiveMinCredits("SV01", "HK2_2026", LocalDate.of(2027, 2, 1)))
+                .thenReturn(12);
+
+        List<DangKyDaChonRow> fullFinalTerm = List.of(
+                new DangKyDaChonRow("LHP_262_DATN_01", "DATN", "Đồ án tốt nghiệp", 10, "PGS. Dung", "T6 (4-8) HT_A1", LocalDateTime.now(), TrangThaiDangKy.HOP_LE, TrangThaiLop.CHO_MO),
+                new DangKyDaChonRow("LHP_262_TTTN_01", "TTTN", "Thực tập tốt nghiệp", 2, "ThS. Khánh", "T7 (1-3) B_106", LocalDateTime.now(), TrangThaiDangKy.HOP_LE, TrangThaiLop.CHO_MO)
+        );
+        when(dangKyHocPhanService.getSelectedCourses("SV01", "HK2_2026")).thenReturn(fullFinalTerm);
+
+        String okHtml = assertCleanHtml(mockMvc.perform(get("/sinh-vien/dang-ky-hoc-phan").param("maHK", "HK2_2026").with(user(sv)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sinhvien/dang-ky-hoc-phan"))
+                .andReturn());
+        assertThat(okHtml).contains("12 TC");
+        assertThat(okHtml).contains("(Tối thiểu kỳ cuối: 12 TC, Tối đa: 25 TC)");
+        assertThat(okHtml).contains("Đủ điều kiện số tín chỉ (miễn định mức 16 TC cho kỳ cuối)");
+
+        when(dangKyHocPhanService.getSelectedCourses("SV01", "HK2_2026")).thenReturn(List.of(fullFinalTerm.get(0)));
+        String warnHtml = assertCleanHtml(mockMvc.perform(get("/sinh-vien/dang-ky-hoc-phan").param("maHK", "HK2_2026").with(user(sv)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sinhvien/dang-ky-hoc-phan"))
+                .andReturn());
+        assertThat(warnHtml).contains("10 TC");
+        assertThat(warnHtml).contains("Chưa đủ số tín chỉ tối thiểu");
+    }
+
+    @Test
+    @DisplayName("POST /sinh-vien/dang-ky-hoc-phan/register: Điều phối qua RegistrationRoutingService và giữ PRG flash message")
+    void studentRegistration_postRegister_delegatesToRoutingService() throws Exception {
+        AppUserPrincipal sv = studentPrincipal();
+        when(registrationRoutingService.register("SV01", "LHP_01"))
+                .thenReturn(RegistrationExecutionEngine.JAVA);
+
+        mockMvc.perform(post("/sinh-vien/dang-ky-hoc-phan/register")
+                        .with(user(sv))
+                        .with(csrf())
+                        .param("maLHP", "LHP_01")
+                        .param("maHK", "HK1_2025"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sinh-vien/dang-ky-hoc-phan?maHK=HK1_2025"))
+                .andExpect(flash().attributeExists("flash"));
+        verify(registrationRoutingService).register("SV01", "LHP_01");
+
+        when(registrationRoutingService.register("SV01", "LHP_BLOCK"))
+                .thenThrow(new BusinessRuleException("reg.error.futureCurriculumTerm"));
+
+        mockMvc.perform(post("/sinh-vien/dang-ky-hoc-phan/register")
+                        .with(user(sv))
+                        .with(csrf())
+                        .param("maLHP", "LHP_BLOCK")
+                        .param("maHK", "HK1_2025"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sinh-vien/dang-ky-hoc-phan?maHK=HK1_2025"))
+                .andExpect(flash().attributeExists("flash"));
     }
 }

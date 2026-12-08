@@ -11,6 +11,10 @@
     var previewCard = document.getElementById('studentPreviewCard');
     var previewError = document.getElementById('studentPreviewError');
     var terminalAlert = document.getElementById('studentTerminalAlert');
+    var gradBox = document.getElementById('pvGraduationBox');
+    var gradBadge = document.getElementById('pvGraduationBadge');
+    var gradReasonsList = document.getElementById('pvGraduationReasons');
+    var gradBlockedAlert = document.getElementById('graduationBlockedAlert');
     var typeSelect = document.getElementById('loaiQuyetDinh');
     var openConfirmBtn = document.getElementById('btnOpenDecisionConfirm');
     var confirmSubmitBtn = document.getElementById('btnConfirmDecisionSubmit');
@@ -19,6 +23,20 @@
     var summaryTargetEl = document.getElementById('decisionConfirmTarget');
 
     if (!form || !maSvInput) return;
+
+    var currentGradEligible = null;
+    var isTerminalState = false;
+
+    function syncGraduationSubmitGuard() {
+      var pickingGrad = typeSelect && typeSelect.value === 'TOT_NGHIEP';
+      var blockedByGrad = pickingGrad && currentGradEligible === false;
+      if (gradBlockedAlert) {
+        gradBlockedAlert.classList.toggle('d-none', !blockedByGrad);
+      }
+      if (openConfirmBtn) {
+        openConfirmBtn.disabled = isTerminalState || blockedByGrad;
+      }
+    }
 
     var allTypeOptions = typeSelect
       ? Array.from(typeSelect.options).map(function (o) {
@@ -32,8 +50,8 @@
 
       typeSelect.innerHTML = '';
       if (allowedTypes === null || allowedTypes === undefined) {
+        isTerminalState = false;
         typeSelect.disabled = false;
-        if (openConfirmBtn) openConfirmBtn.disabled = false;
         if (terminalAlert) terminalAlert.classList.add('d-none');
         allTypeOptions.forEach(function (opt) {
           var el = document.createElement('option');
@@ -42,10 +60,12 @@
           if (opt.value === currentVal) el.selected = true;
           typeSelect.appendChild(el);
         });
+        syncGraduationSubmitGuard();
         return;
       }
 
       if (Array.isArray(allowedTypes) && allowedTypes.length === 0) {
+        isTerminalState = true;
         var emptyOpt = document.createElement('option');
         emptyOpt.value = '';
         emptyOpt.textContent = '-- Không thể ban hành thêm quyết định (SV ở trạng thái cuối) --';
@@ -53,13 +73,13 @@
         emptyOpt.disabled = true;
         typeSelect.appendChild(emptyOpt);
         typeSelect.disabled = true;
-        if (openConfirmBtn) openConfirmBtn.disabled = true;
         if (terminalAlert) terminalAlert.classList.remove('d-none');
+        syncGraduationSubmitGuard();
         return;
       }
 
+      isTerminalState = false;
       typeSelect.disabled = false;
-      if (openConfirmBtn) openConfirmBtn.disabled = false;
       if (terminalAlert) terminalAlert.classList.add('d-none');
       allowedTypes.forEach(function (opt, idx) {
         var el = document.createElement('option');
@@ -70,6 +90,37 @@
         }
         typeSelect.appendChild(el);
       });
+      syncGraduationSubmitGuard();
+    }
+
+    function renderGraduationPreview(data) {
+      if (!gradBox || !gradBadge || !gradReasonsList) return;
+      if (!data || data.graduationEligible === null || data.graduationEligible === undefined) {
+        currentGradEligible = null;
+        gradBox.classList.add('d-none');
+        gradReasonsList.innerHTML = '';
+        syncGraduationSubmitGuard();
+        return;
+      }
+      currentGradEligible = Boolean(data.graduationEligible);
+      gradBox.classList.remove('d-none');
+      gradReasonsList.innerHTML = '';
+      if (currentGradEligible) {
+        gradBadge.className = 'fw-semibold text-success';
+        gradBadge.textContent = '✓ Đủ 4 điều kiện xét Tốt nghiệp';
+        gradReasonsList.classList.add('d-none');
+      } else {
+        gradBadge.className = 'fw-semibold text-danger';
+        gradBadge.textContent = '✗ Chưa đủ điều kiện xét Tốt nghiệp:';
+        var reasons = Array.isArray(data.graduationReasons) ? data.graduationReasons : [];
+        reasons.forEach(function (r) {
+          var li = document.createElement('li');
+          li.textContent = r;
+          gradReasonsList.appendChild(li);
+        });
+        gradReasonsList.classList.toggle('d-none', reasons.length === 0);
+      }
+      syncGraduationSubmitGuard();
     }
 
     function lookupStudent() {
@@ -77,6 +128,7 @@
       if (!maSV) {
         if (previewCard) previewCard.classList.add('d-none');
         if (previewError) previewError.classList.add('d-none');
+        renderGraduationPreview(null);
         renderAllowedOptions(null);
         return;
       }
@@ -93,6 +145,7 @@
           if (!data || !data.found) {
             if (previewCard) previewCard.classList.add('d-none');
             if (previewError) previewError.classList.remove('d-none');
+            renderGraduationPreview(null);
             renderAllowedOptions(null);
             return;
           }
@@ -109,10 +162,16 @@
           } else {
             renderAllowedOptions(null);
           }
+          renderGraduationPreview(data);
         })
         .catch(function () {
           if (previewCard) previewCard.classList.add('d-none');
+          renderGraduationPreview(null);
         });
+    }
+
+    if (typeSelect) {
+      typeSelect.addEventListener('change', syncGraduationSubmitGuard);
     }
 
     if (lookupBtn) {

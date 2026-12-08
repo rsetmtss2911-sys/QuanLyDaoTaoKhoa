@@ -29,10 +29,15 @@ public class GiangVienLichDayController {
     public String viewTimetable(@RequestParam(required = false) String maHK,
                                 @AuthenticationPrincipal AppUserPrincipal principal,
                                 Model model) {
-        List<HocKyOptionRow> hocKys = hocKyService.findAllOptions();
-        if ((maHK == null || maHK.isBlank()) && !hocKys.isEmpty()) {
+        List<HocKyOptionRow> hocKys = hocKyService.findRecentTimetableTermOptions(false);
+        final String requestedHk = maHK;
+        boolean termAllowed = requestedHk != null && !requestedHk.isBlank()
+                && hocKys.stream().anyMatch(h -> h.maHK().equals(requestedHk));
+        if (!termAllowed && !hocKys.isEmpty()) {
             HocKyOptionRow current = hocKyService.getCurrentTermOption();
-            maHK = current != null ? current.maHK() : hocKys.get(0).maHK();
+            maHK = (current != null && hocKys.stream().anyMatch(h -> h.maHK().equals(current.maHK())))
+                    ? current.maHK()
+                    : hocKys.get(0).maHK();
         }
 
         List<TimetableSlot> slots = lichGiangDayService.getLecturerTimetable(principal.getMaNS(), maHK);

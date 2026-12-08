@@ -1,6 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
+import com.qldtkhoa.qldtkhoa_app.dto.BangDiemSinhVienResponse;
 import com.qldtkhoa.qldtkhoa_app.dto.HocLucSummary;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.GpaRepeatPolicy;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
@@ -18,6 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class HocLucServiceTest {
@@ -120,5 +122,32 @@ class HocLucServiceTest {
         assertThat(summary.coCamThi()).isTrue();
         assertThat(summary.canhBaoHocVu()).isTrue();
         assertThat(summary.lyDoCanhBao()).hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("evaluateStudent: Sắp xếp bảng điểm tăng dần theo niên khóa và số học kỳ (HK1_2022 -> HK2_2022 -> HK1_2024 -> HK2_2024 -> HK1_2025 -> HK1_2026)")
+    void evaluateStudent_ordersTermsChronologicallyAscending() {
+        HocLucService service = serviceWithPolicy(GpaRepeatPolicy.HIGHEST);
+
+        BangDiemSinhVienView t261 = mockView("M6", "HK1_2026", "Học kỳ 1", 2026, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_CHOT_DANH_SACH, 8.0, 3.5);
+        BangDiemSinhVienView t222 = mockView("M2", "HK2_2022", "Học kỳ 2", 2022, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_KHOA_DIEM, 8.0, 3.5);
+        BangDiemSinhVienView t251 = mockView("M5", "HK1_2025", "Học kỳ 1", 2025, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_KHOA_DIEM, 8.0, 3.5);
+        BangDiemSinhVienView t242 = mockView("M4", "HK2_2024", "Học kỳ 2", 2024, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_KHOA_DIEM, 8.0, 3.5);
+        BangDiemSinhVienView t221 = mockView("M1", "HK1_2022", "Học kỳ 1", 2022, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_KHOA_DIEM, 8.0, 3.5);
+        BangDiemSinhVienView t241 = mockView("M3", "HK1_2024", "Học kỳ 1", 2024, 3, true, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_KHOA_DIEM, 8.0, 3.5);
+
+        when(bangDiemViewRepository.findById_MaSVOrderByNamHocAscMaHKAscTenMonAsc("SV001"))
+                .thenReturn(List.of(t261, t222, t251, t242, t221, t241));
+
+        BangDiemSinhVienResponse resp = service.evaluateStudent("SV001");
+
+        assertThat(resp.byTerm().keySet()).containsExactly(
+                "Học kỳ 1 (2022)",
+                "Học kỳ 2 (2022)",
+                "Học kỳ 1 (2024)",
+                "Học kỳ 2 (2024)",
+                "Học kỳ 1 (2025)",
+                "Học kỳ 1 (2026)"
+        );
     }
 }

@@ -1,5 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
+import com.qldtkhoa.qldtkhoa_app.dto.GraduationBatchForm;
+import com.qldtkhoa.qldtkhoa_app.dto.GraduationEligibilityView;
 import com.qldtkhoa.qldtkhoa_app.dto.QuyetDinhForm;
 import com.qldtkhoa.qldtkhoa_app.dto.SinhVienPreviewDto;
 import com.qldtkhoa.qldtkhoa_app.entity.LopHanhChinh;
@@ -51,6 +53,9 @@ class QuyetDinhHocVuServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private GraduationEligibilityService graduationEligibilityService;
+
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-02-01T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -86,19 +91,22 @@ class QuyetDinhHocVuServiceTest {
     }
 
     @Test
-    @DisplayName("create: Ban hành quyết định Tốt nghiệp chuyển trạng thái SV sang DA_TOT_NGHIEP")
+    @DisplayName("create: Ban hành quyết định Tốt nghiệp chuyển trạng thái SV sang DA_TOT_NGHIEP khi đủ 4 tiêu chí")
     void create_totNghiep_updatesStudentStatusToDaTotNghiep() {
         SinhVien sv = mock(SinhVien.class);
         when(sv.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
         when(quyetDinhHocVuRepository.existsById("QD_TN")).thenReturn(false);
-        when(sinhVienRepository.findByIdForUpdate("SV63_06")).thenReturn(Optional.of(sv));
-        when(quyetDinhHocVuRepository.findTopBySinhVien_MaSVOrderByNgayHieuLucDescMaQuyetDinhDesc("SV63_06"))
+        when(sinhVienRepository.findByIdForUpdate("SV63_01")).thenReturn(Optional.of(sv));
+        when(quyetDinhHocVuRepository.findTopBySinhVien_MaSVOrderByNgayHieuLucDescMaQuyetDinhDesc("SV63_01"))
                 .thenReturn(Optional.empty());
         when(dangKyHocPhanRepository.findActiveInSectionsWithStatus(any(), any(), any())).thenReturn(List.of());
+        when(graduationEligibilityService.evaluate("SV63_01")).thenReturn(new GraduationEligibilityView(
+                "SV63_01", "Trần Thị Thủ Khoa", "K63_CNTT", "K63", "CNTT",
+                true, 150, 150, true, true, true, 9.5, 3.85, 2.0, true, List.of()));
 
         QuyetDinhForm form = new QuyetDinhForm();
         form.setMaQuyetDinh("QD_TN");
-        form.setMaSV("SV63_06");
+        form.setMaSV("SV63_01");
         form.setLoaiQuyetDinh(LoaiQuyetDinh.TOT_NGHIEP);
         form.setNgayHieuLuc(LocalDate.of(2026, 1, 20));
         form.setLyDo("Đủ điều kiện tốt nghiệp");
@@ -107,6 +115,65 @@ class QuyetDinhHocVuServiceTest {
 
         verify(sv).setTrangThaiHienTai(TrangThaiSinhVien.DA_TOT_NGHIEP);
         verify(quyetDinhHocVuRepository).saveAndFlush(any(QuyetDinhHocVu.class));
+    }
+
+    @Test
+    @DisplayName("create: Chặn ban hành quyết định Tốt nghiệp nếu SV chưa đủ điều kiện tốt nghiệp")
+    void create_totNghiepIneligible_throwsBusinessRuleException() {
+        SinhVien sv = mock(SinhVien.class);
+        when(sv.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(quyetDinhHocVuRepository.existsById("QD_TN_FAIL")).thenReturn(false);
+        when(sinhVienRepository.findByIdForUpdate("SV63_06")).thenReturn(Optional.of(sv));
+        when(quyetDinhHocVuRepository.findTopBySinhVien_MaSVOrderByNgayHieuLucDescMaQuyetDinhDesc("SV63_06"))
+                .thenReturn(Optional.empty());
+        when(graduationEligibilityService.evaluate("SV63_06")).thenReturn(new GraduationEligibilityView(
+                "SV63_06", "Hoàng Văn Giang", "K63_CNTT", "K63", "CNTT",
+                false, 35, 150, false, false, false, null, 1.65, 2.0, true,
+                List.of("Chưa hoàn thành 100% học phần bắt buộc theo CTĐT", "CPA tích lũy (1.65) chưa đạt ngưỡng 2.00")));
+
+        QuyetDinhForm form = new QuyetDinhForm();
+        form.setMaQuyetDinh("QD_TN_FAIL");
+        form.setMaSV("SV63_06");
+        form.setLoaiQuyetDinh(LoaiQuyetDinh.TOT_NGHIEP);
+        form.setNgayHieuLuc(LocalDate.of(2026, 1, 20));
+        form.setLyDo("Xét tốt nghiệp");
+
+        assertThatThrownBy(() -> quyetDinhHocVuService.create(form))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey").isEqualTo("decision.error.graduationIneligible");
+        verify(sv, never()).setTrangThaiHienTai(TrangThaiSinhVien.DA_TOT_NGHIEP);
+    }
+
+    @Test
+    @DisplayName("issueBatchGraduation: Cấp quyết định tốt nghiệp hàng loạt cho các SV đủ điều kiện và chặn danh sách rỗng")
+    void issueBatchGraduation_eligibleAndEmptyCases() {
+        GraduationBatchForm emptyForm = new GraduationBatchForm();
+        assertThatThrownBy(() -> quyetDinhHocVuService.issueBatchGraduation(emptyForm))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey").isEqualTo("decision.graduation.emptySelection");
+
+        SinhVien sv1 = mock(SinhVien.class);
+        when(sv1.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(quyetDinhHocVuRepository.existsById(anyString())).thenReturn(false);
+        when(sinhVienRepository.findByIdForUpdate("SV63_01")).thenReturn(Optional.of(sv1));
+        when(quyetDinhHocVuRepository.findTopBySinhVien_MaSVOrderByNgayHieuLucDescMaQuyetDinhDesc("SV63_01"))
+                .thenReturn(Optional.empty());
+        when(dangKyHocPhanRepository.findActiveInSectionsWithStatus(any(), any(), any())).thenReturn(List.of());
+        when(graduationEligibilityService.evaluate("SV63_01")).thenReturn(new GraduationEligibilityView(
+                "SV63_01", "Trần Thị Thủ Khoa", "K63_CNTT", "K63", "CNTT",
+                true, 150, 150, true, true, true, 9.5, 3.85, 2.0, true, List.of()));
+
+        GraduationBatchForm batchForm = new GraduationBatchForm();
+        batchForm.setMaSVs(List.of("SV63_01"));
+        batchForm.setSoQuyetDinhPrefix("QD_TN_2026");
+        batchForm.setNgayHieuLuc(LocalDate.of(2026, 2, 1));
+        batchForm.setLyDo("Công nhận tốt nghiệp đợt 1");
+
+        int issued = quyetDinhHocVuService.issueBatchGraduation(batchForm);
+        assertThat(issued).isEqualTo(1);
+        verify(sv1).setTrangThaiHienTai(TrangThaiSinhVien.DA_TOT_NGHIEP);
+        verify(auditService).log(eq("BATCH_ISSUE_GRADUATION"), eq("QuyetDinhHocVu"), eq("QD_TN_2026"),
+                eq("0 SV"), eq("1 SV tốt nghiệp"), eq("Công nhận tốt nghiệp đợt 1"));
     }
 
     @Test

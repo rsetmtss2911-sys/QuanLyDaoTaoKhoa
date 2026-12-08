@@ -44,6 +44,12 @@
       "defaultValue": 4.0
     },
     {
+      "name": "app.academic.max-improvement-score",
+      "type": "java.lang.Double",
+      "description": "Ngưỡng điểm tổng kết tối đa (thang 10, độc quyền: < ngưỡng này) được phép đăng ký học cải thiện.",
+      "defaultValue": 7.0
+    },
+    {
       "name": "app.academic.min-credits-per-term",
       "type": "java.lang.Integer",
       "description": "Số tín chỉ tối thiểu sinh viên cần đăng ký trong một học kỳ.",
@@ -92,6 +98,18 @@
       "defaultValue": "Asia/Ho_Chi_Minh"
     },
     {
+      "name": "app.academic.min-graduation-cpa",
+      "type": "java.lang.Double",
+      "description": "Điểm trung bình tích lũy CPA tối thiểu (thang 4) để đủ điều kiện xét tốt nghiệp.",
+      "defaultValue": 2.0
+    },
+    {
+      "name": "app.academic.capstone-course-code",
+      "type": "java.lang.String",
+      "description": "Mã học phần Đồ án tốt nghiệp bắt buộc đạt trước khi xét tốt nghiệp.",
+      "defaultValue": "DATN"
+    },
+    {
       "name": "app.scheduling.enabled",
       "type": "java.lang.Boolean",
       "description": "Bật hoặc tắt các tác vụ chạy định kỳ (@Scheduled) của ứng dụng.",
@@ -102,6 +120,48 @@
       "type": "java.lang.Boolean",
       "description": "Cho phép hiển thị khung tài khoản kiểm thử trên màn hình đăng nhập (chỉ có hiệu lực khi profile dev hoặc local đang bật).",
       "defaultValue": false
+    },
+    {
+      "name": "app.registration.routing.mode",
+      "type": "com.qldtkhoa.qldtkhoa_app.config.RegistrationRoutingMode",
+      "description": "Chế độ điều phối luồng ghi đăng ký học phần (AUTO: tự động theo tải, FORCE_JAVA: ép Java + Trigger, FORCE_SP: ép Stored Procedure).",
+      "defaultValue": "AUTO"
+    },
+    {
+      "name": "app.registration.routing.high-in-flight-threshold",
+      "type": "java.lang.Integer",
+      "description": "Ngưỡng số request đăng ký đang xử lý đồng thời (in-flight) để tự chuyển sang Stored Procedure.",
+      "defaultValue": 10
+    },
+    {
+      "name": "app.registration.routing.low-in-flight-threshold",
+      "type": "java.lang.Integer",
+      "description": "Ngưỡng số request đăng ký đồng thời (in-flight) thấp để xem xét quay lại Java + Trigger.",
+      "defaultValue": 3
+    },
+    {
+      "name": "app.registration.routing.high-rps-threshold",
+      "type": "java.lang.Integer",
+      "description": "Ngưỡng số request đăng ký mỗi giây (RPS) cao để tự chuyển sang Stored Procedure.",
+      "defaultValue": 20
+    },
+    {
+      "name": "app.registration.routing.low-rps-threshold",
+      "type": "java.lang.Integer",
+      "description": "Ngưỡng số request đăng ký mỗi giây (RPS) thấp để xem xét quay lại Java + Trigger.",
+      "defaultValue": 5
+    },
+    {
+      "name": "app.registration.routing.rps-window-seconds",
+      "type": "java.lang.Integer",
+      "description": "Độ dài cửa sổ trượt (giây) dùng để tính tốc độ request đăng ký mỗi giây (RPS).",
+      "defaultValue": 10
+    },
+    {
+      "name": "app.registration.routing.sp-cooldown-seconds",
+      "type": "java.lang.Integer",
+      "description": "Thời gian giữ tối thiểu (giây) ở chế độ Stored Procedure trước khi cho phép hạ nhiệt về Java + Trigger.",
+      "defaultValue": 60
     }
   ]
 }

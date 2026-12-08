@@ -17,6 +17,7 @@ import com.qldtkhoa.qldtkhoa_app.service.AuditService;
 import com.qldtkhoa.qldtkhoa_app.service.ChuongTrinhDaoTaoService;
 import com.qldtkhoa.qldtkhoa_app.service.DangKyHocPhanService;
 import com.qldtkhoa.qldtkhoa_app.service.DiemService;
+import com.qldtkhoa.qldtkhoa_app.service.GraduationEligibilityService;
 import com.qldtkhoa.qldtkhoa_app.service.HocKyService;
 import com.qldtkhoa.qldtkhoa_app.service.HocLucService;
 import com.qldtkhoa.qldtkhoa_app.service.LopHanhChinhService;
@@ -112,6 +113,8 @@ class Phase4WorkflowWebMvcTest {
     private QuyetDinhHocVuService quyetDinhHocVuService;
     @MockitoBean
     private QuyetDinhSyncService quyetDinhSyncService;
+    @MockitoBean
+    private GraduationEligibilityService graduationEligibilityService;
     @MockitoBean
     private Clock clock;
 

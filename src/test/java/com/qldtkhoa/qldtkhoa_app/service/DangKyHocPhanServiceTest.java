@@ -505,4 +505,285 @@ class DangKyHocPhanServiceTest {
         assertThat(items.get(0).blockReason()).isNull();
         assertThat(items.get(0).warningNote()).contains("ngoài khung CTĐT");
     }
+
+    @Test
+    @DisplayName("evaluateSectionEligibility: Chỉ hiện môn học cải thiện có điểm trong [4.0, 7.0), cùng loại HK1/HK2 và ở năm học sau")
+    void evaluateSectionEligibility_improvementRules_filtersScoreAndTermParity() {
+        KhoaNhapHoc k65 = new KhoaNhapHoc("K65", 2024);
+        NganhHoc nganh = mock(NganhHoc.class);
+        when(nganh.getMaNganh()).thenReturn("IT");
+        LopHanhChinh lhc = mock(LopHanhChinh.class);
+        when(lhc.getNganhHoc()).thenReturn(nganh);
+        when(lhc.getKhoaNhapHoc()).thenReturn(k65);
+        SinhVien sv = mock(SinhVien.class);
+        when(sv.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(sv.getLopHanhChinh()).thenReturn(lhc);
+
+        HocKyNamHoc hk125 = new HocKyNamHoc("HK1_2025", "Học kỳ 1", 2025,
+                LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 15));
+        HocKyNamHoc hk225 = new HocKyNamHoc("HK2_2025", "Học kỳ 2", 2025,
+                LocalDate.of(2026, 2, 2), LocalDate.of(2026, 6, 20));
+        hk225.setNgayMoDangKy(LocalDate.of(2024, 9, 1));
+        hk225.setNgayDongDangKy(LocalDate.of(2024, 9, 10));
+        HocKyNamHoc hk126 = new HocKyNamHoc("HK1_2026", "Học kỳ 1", 2026,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15));
+        hk126.setNgayMoDangKy(LocalDate.of(2024, 9, 1));
+        hk126.setNgayDongDangKy(LocalDate.of(2024, 9, 10));
+
+        MonHoc mHigh = mockMon("M_HIGH", "Môn điểm cao 7.0", 3);
+        MonHoc mElig = mockMon("M_ELIG", "Môn cải thiện 6.9", 3);
+        MonHoc mParity = mockMon("M_PARITY", "Môn khác loại HK", 3);
+        MonHoc mLow = mockMon("M_LOW", "Môn cải thiện 4.0", 2);
+
+        LopHocPhan lhpHigh = mockSection("LHP_HIGH", mHigh, hk126);
+        LopHocPhan lhpElig = mockSection("LHP_ELIG", mElig, hk126);
+        LopHocPhan lhpParity = mockSection("LHP_PARITY", mParity, hk126);
+        LopHocPhan lhpLow = mockSection("LHP_LOW", mLow, hk126);
+
+        when(lopHocPhanRepository.findByHocKy_MaHKAndTrangThaiLop("HK1_2026", TrangThaiLop.CHO_MO))
+                .thenReturn(List.of(lhpHigh, lhpElig, lhpParity, lhpLow));
+        when(sinhVienRepository.findByIdWithDetails("SV65")).thenReturn(Optional.of(sv));
+        when(hocKyNamHocRepository.findById("HK1_2026")).thenReturn(Optional.of(hk126));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSVAndLopHocPhan_HocKy_MaHK("SV65", "HK1_2026"))
+                .thenReturn(List.of());
+        when(lichGiangDayRepository.findByMaLHPIn(anyList())).thenReturn(List.of());
+        when(thongKeLopHocPhanViewRepository.findByMaHKOrderByTenMonAsc(any())).thenReturn(List.of());
+        when(dangKyHocPhanRepository.countActiveByMaLHPIn(anyList(), anyCollection())).thenReturn(List.of());
+        when(dieuKienMonHocRepository.findByMonHoc_MaMonIn(anyList())).thenReturn(List.of());
+        when(academicPolicy.passScore()).thenReturn(4.0);
+        when(academicPolicy.maxImprovementScore()).thenReturn(7.0);
+        when(academicPolicy.maxCreditsPerTerm()).thenReturn(25);
+        when(ketQuaHocTapRepository.findPassedMaMonBeforeTerm(
+                eq("SV65"), eq(4.0), any(), eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(List.of("M_HIGH", "M_ELIG", "M_PARITY", "M_LOW"));
+
+        List<KetQuaHocTap> passedHk126 = List.of(
+                mockPassedResult(mHigh, hk125, 7.0),
+                mockPassedResult(mElig, hk125, 6.9),
+                mockPassedResult(mParity, hk225, 5.5),
+                mockPassedResult(mLow, hk125, 4.0)
+        );
+        when(ketQuaHocTapRepository.findPassedResultsBeforeTerm(
+                eq("SV65"), eq(4.0), eq(LocalDate.of(2026, 9, 1)), eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(passedHk126);
+        List<ChuongTrinhDaoTao> ctdtK65 = List.of(
+                mockCtdt(mHigh, 1), mockCtdt(mElig, 1), mockCtdt(mParity, 2), mockCtdt(mLow, 1));
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K65"))
+                .thenReturn(ctdtK65);
+
+        List<DangKyItemRow> hk126Items = dangKyHocPhanService.evaluateSectionEligibility("SV65", "HK1_2026");
+        assertThat(hk126Items).extracting(DangKyItemRow::maMon)
+                .containsExactly("M_ELIG", "M_LOW");
+        assertThat(hk126Items.get(0).warningNote()).contains("Đăng ký học cải thiện điểm").contains("6.9");
+        assertThat(hk126Items.get(1).warningNote()).contains("Đăng ký học cải thiện điểm").contains("4.0");
+
+        // Kiểm tra thêm ở HK2_2025: môn đạt 5.5 ở HK1_2025 cùng năm học phải bị ẩn (chưa sang năm sau & khác HK1/HK2)
+        LopHocPhan lhpEligInHk225 = mockSection("LHP_ELIG_252", mElig, hk225);
+        when(lopHocPhanRepository.findByHocKy_MaHKAndTrangThaiLop("HK2_2025", TrangThaiLop.CHO_MO))
+                .thenReturn(List.of(lhpEligInHk225));
+        when(hocKyNamHocRepository.findById("HK2_2025")).thenReturn(Optional.of(hk225));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSVAndLopHocPhan_HocKy_MaHK("SV65", "HK2_2025"))
+                .thenReturn(List.of());
+        List<KetQuaHocTap> passedHk225 = List.of(mockPassedResult(mElig, hk125, 5.5));
+        when(ketQuaHocTapRepository.findPassedResultsBeforeTerm(
+                eq("SV65"), eq(4.0), eq(LocalDate.of(2026, 2, 2)), eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(passedHk225);
+
+        List<DangKyItemRow> hk225Items = dangKyHocPhanService.evaluateSectionEligibility("SV65", "HK2_2025");
+        assertThat(hk225Items).isEmpty();
+    }
+
+    @Test
+    @DisplayName("register: Chặn cải thiện khi điểm >= 7.0 hoặc sai HK1/HK2/năm học; cho phép khi 4.0..6.9 cùng loại HK năm sau")
+    void register_improvementGuards_blocksHighScoreAndMismatchedTermAllowsValid() {
+        SinhVien sv = mock(SinhVien.class);
+        when(sv.getMaSV()).thenReturn("SV65");
+        when(sv.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(sinhVienRepository.findByIdForUpdate("SV65")).thenReturn(Optional.of(sv));
+
+        HocKyNamHoc hk125 = new HocKyNamHoc("HK1_2025", "Học kỳ 1", 2025,
+                LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 15));
+        HocKyNamHoc hk225 = new HocKyNamHoc("HK2_2025", "Học kỳ 2", 2025,
+                LocalDate.of(2026, 2, 2), LocalDate.of(2026, 6, 20));
+        HocKyNamHoc hk126 = new HocKyNamHoc("HK1_2026", "Học kỳ 1", 2026,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15));
+        hk126.setNgayMoDangKy(LocalDate.of(2024, 9, 1));
+        hk126.setNgayDongDangKy(LocalDate.of(2024, 9, 10));
+
+        MonHoc mh = mockMon("THDC", "Tin học đại cương", 3);
+        LopHocPhan lhp = mockSection("LHP_THDC_261", mh, hk126);
+        when(lhp.getSiSoToiDa()).thenReturn(40);
+        when(lopHocPhanRepository.findByIdForUpdate("LHP_THDC_261")).thenReturn(Optional.of(lhp));
+        when(dangKyHocPhanRepository.findById(any(DangKyHocPhanId.class))).thenReturn(Optional.empty());
+        when(dangKyHocPhanRepository.existsActiveCourseInTerm(any(), any(), any(), anyCollection(), any())).thenReturn(false);
+        when(academicPolicy.passScore()).thenReturn(4.0);
+        when(academicPolicy.maxImprovementScore()).thenReturn(7.0);
+
+        // 1. Điểm 7.0 -> chặn scoreTooHigh
+        List<KetQuaHocTap> highScoreResult = List.of(mockPassedResult(mh, hk125, 7.0));
+        when(ketQuaHocTapRepository.findPassedResultsForSubjectBeforeTerm(
+                eq("SV65"), eq("THDC"), eq(4.0), eq(LocalDate.of(2026, 9, 1)),
+                eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(highScoreResult);
+        assertThatThrownBy(() -> dangKyHocPhanService.register("SV65", "LHP_THDC_261"))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey").isEqualTo("reg.improvement.scoreTooHigh");
+
+        // 2. Điểm 5.5 ở HK2_2025 nhưng đăng ký ở HK1_2026 -> chặn termMismatch
+        List<KetQuaHocTap> parityMismatchResult = List.of(mockPassedResult(mh, hk225, 5.5));
+        when(ketQuaHocTapRepository.findPassedResultsForSubjectBeforeTerm(
+                eq("SV65"), eq("THDC"), eq(4.0), eq(LocalDate.of(2026, 9, 1)),
+                eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(parityMismatchResult);
+        assertThatThrownBy(() -> dangKyHocPhanService.register("SV65", "LHP_THDC_261"))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey").isEqualTo("reg.improvement.termMismatch");
+
+        // 3. Điểm 5.5 ở HK1_2025 đăng ký ở HK1_2026 -> hợp lệ
+        List<KetQuaHocTap> validImproveResult = List.of(mockPassedResult(mh, hk125, 5.5));
+        when(ketQuaHocTapRepository.findPassedResultsForSubjectBeforeTerm(
+                eq("SV65"), eq("THDC"), eq(4.0), eq(LocalDate.of(2026, 9, 1)),
+                eq(TrangThaiDangKy.HOP_LE), eq(TrangThaiLop.DA_HUY)))
+                .thenReturn(validImproveResult);
+        when(dieuKienMonHocRepository.findByMonHoc_MaMon("THDC")).thenReturn(List.of());
+        when(dangKyHocPhanRepository.findBySinhVien_MaSVAndLopHocPhan_HocKy_MaHK("SV65", "HK1_2026"))
+                .thenReturn(List.of());
+        when(academicPolicy.maxCreditsPerTerm()).thenReturn(25);
+        when(lichGiangDayRepository.findByMaLHPIn(anyList())).thenReturn(List.of());
+        when(dangKyHocPhanRepository.countByLopHocPhan_MaLHPAndTrangThaiDangKyIn(eq("LHP_THDC_261"), anyCollection()))
+                .thenReturn(5L);
+
+        dangKyHocPhanService.register("SV65", "LHP_THDC_261");
+        verify(dangKyHocPhanRepository).saveAndFlush(any(DangKyHocPhan.class));
+    }
+
+    @Test
+    @DisplayName("evaluate & register: Ẩn và chặn 5 chuyên đề tự chọn HK7 khi SV đang ở HK3; SV HK7 vẫn thấy và đăng ký được")
+    void evaluateAndRegister_futureCurriculumTerm_hidesAndBlocksHk7ElectivesForHk3Student() {
+        KhoaNhapHoc k66 = new KhoaNhapHoc("K66", 2025);
+        NganhHoc nganh = mock(NganhHoc.class);
+        when(nganh.getMaNganh()).thenReturn("IT");
+        LopHanhChinh lhcK66 = mock(LopHanhChinh.class);
+        when(lhcK66.getNganhHoc()).thenReturn(nganh);
+        when(lhcK66.getKhoaNhapHoc()).thenReturn(k66);
+        SinhVien svHk3 = mock(SinhVien.class);
+        when(svHk3.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(svHk3.getLopHanhChinh()).thenReturn(lhcK66);
+
+        HocKyNamHoc hk126 = new HocKyNamHoc("HK1_2026", "Học kỳ 1", 2026,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15));
+        hk126.setNgayMoDangKy(LocalDate.of(2024, 9, 1));
+        hk126.setNgayDongDangKy(LocalDate.of(2024, 9, 10));
+
+        MonHoc ctdl = mockMon("CTDLVGT", "Cấu trúc dữ liệu và giải thuật", 3);
+        MonHoc cd1 = mockMon("CDCNPM", "Chuyên đề Công nghệ phần mềm", 3);
+        MonHoc cd2 = mockMon("CDCNTT", "Chuyên đề Công nghệ thông tin", 3);
+        MonHoc cd3 = mockMon("CDHTTT", "Chuyên đề Hệ thống thông tin", 3);
+        MonHoc cd4 = mockMon("CDKHMT", "Chuyên đề Khoa học máy tính", 3);
+        MonHoc cd5 = mockMon("CDMMT", "Chuyên đề Mạng máy tính", 3);
+
+        LopHocPhan lhpCtdl = mockSection("LHP_261_CTDLVGT_01", ctdl, hk126);
+        LopHocPhan lhpCd1 = mockSection("LHP_261_CDCNPM_01", cd1, hk126);
+        LopHocPhan lhpCd2 = mockSection("LHP_261_CDCNTT_01", cd2, hk126);
+        LopHocPhan lhpCd3 = mockSection("LHP_261_CDHTTT_01", cd3, hk126);
+        LopHocPhan lhpCd4 = mockSection("LHP_261_CDKHMT_01", cd4, hk126);
+        LopHocPhan lhpCd5 = mockSection("LHP_261_CDMMT_01", cd5, hk126);
+        List<LopHocPhan> openSections = List.of(lhpCtdl, lhpCd1, lhpCd2, lhpCd3, lhpCd4, lhpCd5);
+
+        List<ChuongTrinhDaoTao> curriculum = List.of(
+                mockCtdt(ctdl, 3),
+                mockCtdt(cd1, 7), mockCtdt(cd2, 7), mockCtdt(cd3, 7), mockCtdt(cd4, 7), mockCtdt(cd5, 7));
+
+        when(lopHocPhanRepository.findByHocKy_MaHKAndTrangThaiLop("HK1_2026", TrangThaiLop.CHO_MO))
+                .thenReturn(openSections);
+        when(sinhVienRepository.findByIdWithDetails("SV66_02")).thenReturn(Optional.of(svHk3));
+        when(hocKyNamHocRepository.findById("HK1_2026")).thenReturn(Optional.of(hk126));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSVAndLopHocPhan_HocKy_MaHK("SV66_02", "HK1_2026"))
+                .thenReturn(List.of());
+        when(lichGiangDayRepository.findByMaLHPIn(anyList())).thenReturn(List.of());
+        when(thongKeLopHocPhanViewRepository.findByMaHKOrderByTenMonAsc("HK1_2026")).thenReturn(List.of());
+        when(dangKyHocPhanRepository.countActiveByMaLHPIn(anyList(), anyCollection())).thenReturn(List.of());
+        when(dieuKienMonHocRepository.findByMonHoc_MaMonIn(anyList())).thenReturn(List.of());
+        when(academicPolicy.passScore()).thenReturn(4.0);
+        when(academicPolicy.maxCreditsPerTerm()).thenReturn(25);
+        when(ketQuaHocTapRepository.findPassedMaMonBeforeTerm(any(), anyDouble(), any(), any(), any()))
+                .thenReturn(List.of());
+        when(ketQuaHocTapRepository.findPassedResultsBeforeTerm(any(), anyDouble(), any(), any(), any()))
+                .thenReturn(List.of());
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K66"))
+                .thenReturn(curriculum);
+
+        // SV K66 tại HK1_2026 là HK3 -> 5 môn chuyên đề HK7 bị ẩn hết, chỉ còn CTDLVGT (HK3)
+        List<DangKyItemRow> svHk3Items = dangKyHocPhanService.evaluateSectionEligibility("SV66_02", "HK1_2026");
+        assertThat(svHk3Items).extracting(DangKyItemRow::maMon).containsExactly("CTDLVGT");
+
+        // Bấm thẳng POST register vào CDCNPM của HK7 cũng bị chặn server-side
+        when(sinhVienRepository.findByIdForUpdate("SV66_02")).thenReturn(Optional.of(svHk3));
+        when(lopHocPhanRepository.findByIdForUpdate("LHP_261_CDCNPM_01")).thenReturn(Optional.of(lhpCd1));
+        when(dangKyHocPhanRepository.findById(new DangKyHocPhanId("SV66_02", "LHP_261_CDCNPM_01")))
+                .thenReturn(Optional.empty());
+        when(dangKyHocPhanRepository.existsActiveCourseInTerm(any(), any(), any(), anyCollection(), any()))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> dangKyHocPhanService.register("SV66_02", "LHP_261_CDCNPM_01"))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey").isEqualTo("reg.futureCurriculumTerm");
+
+        // SV K64 (namBatDau = 2023) tại HK1_2026 là HK7 -> thấy đủ 5 môn chuyên đề tự chọn và đăng ký bình thường
+        KhoaNhapHoc k64 = new KhoaNhapHoc("K64", 2023);
+        LopHanhChinh lhcK64 = mock(LopHanhChinh.class);
+        when(lhcK64.getNganhHoc()).thenReturn(nganh);
+        when(lhcK64.getKhoaNhapHoc()).thenReturn(k64);
+        SinhVien svHk7 = mock(SinhVien.class);
+        when(svHk7.getTrangThaiHienTai()).thenReturn(TrangThaiSinhVien.DANG_HOC);
+        when(svHk7.getLopHanhChinh()).thenReturn(lhcK64);
+
+        when(sinhVienRepository.findByIdWithDetails("SV64_01")).thenReturn(Optional.of(svHk7));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSVAndLopHocPhan_HocKy_MaHK("SV64_01", "HK1_2026"))
+                .thenReturn(List.of());
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K64"))
+                .thenReturn(curriculum);
+
+        List<DangKyItemRow> svHk7Items = dangKyHocPhanService.evaluateSectionEligibility("SV64_01", "HK1_2026");
+        assertThat(svHk7Items).hasSize(6);
+        assertThat(svHk7Items).extracting(DangKyItemRow::maMon)
+                .contains("CDCNPM", "CDCNTT", "CDHTTT", "CDKHMT", "CDMMT");
+    }
+
+    private MonHoc mockMon(String maMon, String tenMon, int soTinChi) {
+        MonHoc mh = mock(MonHoc.class);
+        lenient().when(mh.getMaMon()).thenReturn(maMon);
+        lenient().when(mh.getTenMon()).thenReturn(tenMon);
+        lenient().when(mh.getSoTinChi()).thenReturn(soTinChi);
+        return mh;
+    }
+
+    private LopHocPhan mockSection(String maLhp, MonHoc monHoc, HocKyNamHoc hk) {
+        LopHocPhan lhp = mock(LopHocPhan.class);
+        lenient().when(lhp.getMaLHP()).thenReturn(maLhp);
+        lenient().when(lhp.getMonHoc()).thenReturn(monHoc);
+        lenient().when(lhp.getHocKy()).thenReturn(hk);
+        lenient().when(lhp.getSiSoToiDa()).thenReturn(40);
+        lenient().when(lhp.getTrangThaiLop()).thenReturn(TrangThaiLop.CHO_MO);
+        return lhp;
+    }
+
+    private KetQuaHocTap mockPassedResult(MonHoc monHoc, HocKyNamHoc hk, double diemTong) {
+        LopHocPhan lhp = mock(LopHocPhan.class);
+        lenient().when(lhp.getMonHoc()).thenReturn(monHoc);
+        lenient().when(lhp.getHocKy()).thenReturn(hk);
+        DangKyHocPhan dk = mock(DangKyHocPhan.class);
+        lenient().when(dk.getLopHocPhan()).thenReturn(lhp);
+        KetQuaHocTap kq = mock(KetQuaHocTap.class);
+        lenient().when(kq.getDangKy()).thenReturn(dk);
+        lenient().when(kq.getDiemTong()).thenReturn(diemTong);
+        return kq;
+    }
+
+    private ChuongTrinhDaoTao mockCtdt(MonHoc monHoc, int hocKyChuan) {
+        ChuongTrinhDaoTao ctdt = mock(ChuongTrinhDaoTao.class);
+        lenient().when(ctdt.getMonHoc()).thenReturn(monHoc);
+        lenient().when(ctdt.getHocKyChuan()).thenReturn(hocKyChuan);
+        return ctdt;
+    }
 }

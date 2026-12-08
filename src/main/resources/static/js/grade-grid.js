@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function () {
       setBadge(spanChu, 'F', 'badge cell-chu bg-danger text-white');
       setBadge(spanKQ, 'Cấm thi', 'badge cell-kq bg-danger');
       return;
-    } else if (inCK) {
+    } else if (inCK && wCK > 0) {
       if (inCK.disabled) {
         inCK.disabled = false;
         if (inCK.value === '' && inCK.dataset.prevVal) {
@@ -211,7 +211,12 @@ document.addEventListener('DOMContentLoaded', function () {
       e.preventDefault();
       if (colType === 'qt') {
         var gk = currentRow.querySelector('[data-col="gk"]');
-        if (gk && !gk.disabled) gk.focus();
+        if (gk && !gk.disabled) {
+          gk.focus();
+        } else {
+          var ckFromQt = currentRow.querySelector('[data-col="ck"]');
+          if (ckFromQt && !ckFromQt.disabled) ckFromQt.focus();
+        }
       } else if (colType === 'gk') {
         var ck = currentRow.querySelector('[data-col="ck"]');
         if (ck && !ck.disabled) ck.focus();
@@ -220,7 +225,12 @@ document.addEventListener('DOMContentLoaded', function () {
       e.preventDefault();
       if (colType === 'ck') {
         var gkLeft = currentRow.querySelector('[data-col="gk"]');
-        if (gkLeft && !gkLeft.disabled) gkLeft.focus();
+        if (gkLeft && !gkLeft.disabled) {
+          gkLeft.focus();
+        } else {
+          var qtFromCk = currentRow.querySelector('[data-col="qt"]');
+          if (qtFromCk && !qtFromCk.disabled) qtFromCk.focus();
+        }
       } else if (colType === 'gk') {
         var qtLeft = currentRow.querySelector('[data-col="qt"]');
         if (qtLeft && !qtLeft.disabled) qtLeft.focus();

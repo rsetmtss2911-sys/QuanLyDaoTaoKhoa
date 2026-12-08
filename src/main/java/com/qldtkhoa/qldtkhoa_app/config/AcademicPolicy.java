@@ -17,7 +17,10 @@ public record AcademicPolicy(
         GpaRepeatPolicy gpaRepeatPolicy,
         int minSectionStudents,
         String decisionSyncCron,
-        String timezone
+        String timezone,
+        double minGraduationCpa,
+        String capstoneCourseCode,
+        double maxImprovementScore
 ) {
     @ConstructorBinding
     public AcademicPolicy {
@@ -33,6 +36,48 @@ public record AcademicPolicy(
         if (timezone == null || timezone.isBlank()) {
             timezone = "Asia/Ho_Chi_Minh";
         }
+        if (minGraduationCpa <= 0) {
+            minGraduationCpa = 2.0;
+        }
+        if (capstoneCourseCode == null || capstoneCourseCode.isBlank()) {
+            capstoneCourseCode = "DATN";
+        }
+        if (maxImprovementScore <= 0) {
+            maxImprovementScore = 7.0;
+        }
+    }
+
+    public AcademicPolicy(
+            double passScore,
+            int minCreditsPerTerm,
+            int maxCreditsPerTerm,
+            int registrationWindowDays,
+            int withdrawDeadlineDays,
+            GpaRepeatPolicy gpaRepeatPolicy,
+            int minSectionStudents,
+            String decisionSyncCron,
+            String timezone,
+            double minGraduationCpa,
+            String capstoneCourseCode
+    ) {
+        this(passScore, minCreditsPerTerm, maxCreditsPerTerm, registrationWindowDays, withdrawDeadlineDays,
+                gpaRepeatPolicy, minSectionStudents, decisionSyncCron, timezone, minGraduationCpa,
+                capstoneCourseCode, 7.0);
+    }
+
+    public AcademicPolicy(
+            double passScore,
+            int minCreditsPerTerm,
+            int maxCreditsPerTerm,
+            int registrationWindowDays,
+            int withdrawDeadlineDays,
+            GpaRepeatPolicy gpaRepeatPolicy,
+            int minSectionStudents,
+            String decisionSyncCron,
+            String timezone
+    ) {
+        this(passScore, minCreditsPerTerm, maxCreditsPerTerm, registrationWindowDays, withdrawDeadlineDays,
+                gpaRepeatPolicy, minSectionStudents, decisionSyncCron, timezone, 2.0, "DATN", 7.0);
     }
 
     public AcademicPolicy(
@@ -43,6 +88,6 @@ public record AcademicPolicy(
             int withdrawDeadlineDays
     ) {
         this(passScore, minCreditsPerTerm, maxCreditsPerTerm, registrationWindowDays, withdrawDeadlineDays,
-                GpaRepeatPolicy.HIGHEST, 5, "0 5 0 * * *", "Asia/Ho_Chi_Minh");
+                GpaRepeatPolicy.HIGHEST, 5, "0 5 0 * * *", "Asia/Ho_Chi_Minh", 2.0, "DATN", 7.0);
     }
 }

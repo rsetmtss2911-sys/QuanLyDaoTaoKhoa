@@ -46,12 +46,27 @@ public final class SqlServerErrors {
             case 50062 -> "reg.alreadyRegistered";
             case 50063 -> "reg.error.examBannedReRegister";
             case 50064 -> "sinhvien.notFound";
+            case 50065 -> "reg.error.windowClosed";
+            case 50066 -> "reg.error.futureCurriculumTerm";
+            case 50067 -> "reg.error.improvementScoreTooHigh";
+            case 50068 -> "reg.error.improvementTermMismatch";
+            case 50069 -> "reg.error.prerequisiteMissing";
+            case 50070 -> "reg.error.maxCreditsExceeded";
             case 2627, 2601 -> "data.error.duplicate";
             case 547 -> "data.error.constraint";
             case 515 -> "data.error.nullValue";
             case 2628, 8152 -> "data.error.tooLong";
             case 1205, 1222 -> "data.error.concurrency";
             default -> "data.error.generic";
+        };
+    }
+
+    public static boolean isRegistrationBusinessError(int code) {
+        return switch (code) {
+            case 50030, 50031, 50032, 50033,
+                 50060, 50061, 50062, 50063, 50064,
+                 50065, 50066, 50067, 50068, 50069, 50070 -> true;
+            default -> false;
         };
     }
 

@@ -1,6 +1,8 @@
 package com.qldtkhoa.qldtkhoa_app.web;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
+import com.qldtkhoa.qldtkhoa_app.config.RegistrationExecutionEngine;
+import com.qldtkhoa.qldtkhoa_app.config.RegistrationRoutingMode;
 import com.qldtkhoa.qldtkhoa_app.config.SecurityConfig;
 import com.qldtkhoa.qldtkhoa_app.controller.AuthController;
 import com.qldtkhoa.qldtkhoa_app.controller.ErrorViewController;
@@ -38,6 +40,7 @@ import com.qldtkhoa.qldtkhoa_app.dto.MonTienQuyetRow;
 import com.qldtkhoa.qldtkhoa_app.dto.NganhHocRow;
 import com.qldtkhoa.qldtkhoa_app.dto.NhanSuRow;
 import com.qldtkhoa.qldtkhoa_app.dto.QuyetDinhRow;
+import com.qldtkhoa.qldtkhoa_app.dto.RegistrationRoutingStatusView;
 import com.qldtkhoa.qldtkhoa_app.dto.ScheduleItemView;
 import com.qldtkhoa.qldtkhoa_app.dto.SectionRegistrationRow;
 import com.qldtkhoa.qldtkhoa_app.dto.SinhVienDangKyRow;
@@ -73,6 +76,7 @@ import com.qldtkhoa.qldtkhoa_app.service.ChuongTrinhDaoTaoService;
 import com.qldtkhoa.qldtkhoa_app.service.DangKyHocPhanService;
 import com.qldtkhoa.qldtkhoa_app.service.DashboardService;
 import com.qldtkhoa.qldtkhoa_app.service.DiemService;
+import com.qldtkhoa.qldtkhoa_app.service.GraduationEligibilityService;
 import com.qldtkhoa.qldtkhoa_app.service.HocKyService;
 import com.qldtkhoa.qldtkhoa_app.service.KhoaNhapHocService;
 import com.qldtkhoa.qldtkhoa_app.service.KhoaService;
@@ -84,6 +88,7 @@ import com.qldtkhoa.qldtkhoa_app.service.NganhHocService;
 import com.qldtkhoa.qldtkhoa_app.service.NhanSuService;
 import com.qldtkhoa.qldtkhoa_app.service.QuyetDinhHocVuService;
 import com.qldtkhoa.qldtkhoa_app.service.QuyetDinhSyncService;
+import com.qldtkhoa.qldtkhoa_app.service.RegistrationRoutingService;
 import com.qldtkhoa.qldtkhoa_app.service.SinhVienService;
 import com.qldtkhoa.qldtkhoa_app.service.TaiKhoanService;
 import com.qldtkhoa.qldtkhoa_app.service.VaiTroService;
@@ -116,10 +121,17 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -195,6 +207,10 @@ class AdminAndAuthViewsWebMvcTest {
     private QuyetDinhHocVuService quyetDinhHocVuService;
     @MockitoBean
     private QuyetDinhSyncService quyetDinhSyncService;
+    @MockitoBean
+    private GraduationEligibilityService graduationEligibilityService;
+    @MockitoBean
+    private RegistrationRoutingService registrationRoutingService;
     @MockitoBean
     private Clock clock;
 
@@ -303,6 +319,7 @@ class AdminAndAuthViewsWebMvcTest {
                 .andExpect(view().name("admin/lop-hoc-phan/diem"))
                 .andReturn());
 
+        when(hocKyService.findRecentTimetableTermOptions(true)).thenReturn(List.of(new HocKyOptionRow("HK1_2025", "Học kỳ 1", 2025)));
         when(hocKyService.findAllOptions()).thenReturn(List.of(new HocKyOptionRow("HK1_2025", "Học kỳ 1", 2025)));
         when(hocKyService.getCurrentTermOption()).thenReturn(new HocKyOptionRow("HK1_2025", "Học kỳ 1", 2025));
         when(lichGiangDayService.getDistinctRooms("HK1_2025")).thenReturn(List.of("301-G2"));
@@ -346,11 +363,17 @@ class AdminAndAuthViewsWebMvcTest {
                 List.of(new QuyetDinhRow("QD_01", "SV01", "Trần Thị Mai", "CNTT2023A", LoaiQuyetDinh.BAO_LUU, LocalDate.of(2025, 9, 1), "Bảo lưu")),
                 List.of(crowded));
         when(dashboardService.getAdminDashboard(null)).thenReturn(adminDash);
+        RegistrationRoutingStatusView routingView = new RegistrationRoutingStatusView(
+                RegistrationRoutingMode.AUTO, RegistrationExecutionEngine.JAVA, 0, 0.0, 12L, 3L, 1L,
+                LocalDateTime.of(2026, 9, 1, 8, 0), "Khởi tạo mặc định", 10, 3, 20, 5, 10, 60);
+        when(registrationRoutingService.getStatus()).thenReturn(routingView);
 
-        assertCleanHtml(mockMvc.perform(get("/admin/dashboard"))
+        String adminDashHtml = assertCleanHtml(mockMvc.perform(get("/admin/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/dashboard"))
                 .andReturn());
+        assertThat(adminDashHtml).contains("Điều phối Đăng ký Học phần");
+        assertThat(adminDashHtml).contains("Java + Trigger");
     }
 
     @Test
@@ -361,10 +384,15 @@ class AdminAndAuthViewsWebMvcTest {
                 50L, 60L, 10L, 20L, 5L, 30L, 4L,
                 "HK1_2025", "Học kỳ 1 (2025)", List.of(), List.of(), List.of(), List.of());
         when(dashboardService.getAdminDashboard(null)).thenReturn(adminDash);
-        assertCleanHtml(mockMvc.perform(get("/admin/dashboard"))
+        RegistrationRoutingStatusView routingView = new RegistrationRoutingStatusView(
+                RegistrationRoutingMode.AUTO, RegistrationExecutionEngine.JAVA, 0, 0.0, 0L, 0L, 0L,
+                LocalDateTime.of(2026, 9, 1, 8, 0), "Khởi tạo mặc định", 10, 3, 20, 5, 10, 60);
+        when(registrationRoutingService.getStatus()).thenReturn(routingView);
+        String pdtDashHtml = assertCleanHtml(mockMvc.perform(get("/admin/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/dashboard"))
                 .andReturn());
+        assertThat(pdtDashHtml).doesNotContain("Điều phối Đăng ký Học phần");
 
         for (TrangThaiLop status : List.of(TrangThaiLop.CHO_MO, TrangThaiLop.DA_CHOT_DANH_SACH, TrangThaiLop.DA_KHOA_DIEM)) {
             when(lopHocPhanService.getDetailView("INT2204_1")).thenReturn(new LopHocPhanDetailView(
@@ -523,5 +551,25 @@ class AdminAndAuthViewsWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("auth/login"))
                 .andReturn());
+    }
+
+    @Test
+    @DisplayName("POST /admin/dashboard/registration-routing: Chỉ ADMIN được chuyển nóng chế độ, PHONG_DAO_TAO bị 403")
+    void adminRegistrationRouting_adminAllowedAndPhongDaoTaoForbidden() throws Exception {
+        mockMvc.perform(post("/admin/dashboard/registration-routing")
+                        .with(user("admin@qldt.edu.vn").roles("ADMIN"))
+                        .with(csrf())
+                        .param("mode", "FORCE_SP")
+                        .param("maHK", "HK1_2025"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/dashboard?maHK=HK1_2025"))
+                .andExpect(flash().attributeExists("flash"));
+        verify(registrationRoutingService).setMode(eq(RegistrationRoutingMode.FORCE_SP), eq("admin@qldt.edu.vn"));
+
+        mockMvc.perform(post("/admin/dashboard/registration-routing")
+                        .with(user("pdt@qldt.edu.vn").roles("PHONG_DAO_TAO"))
+                        .with(csrf())
+                        .param("mode", "FORCE_SP"))
+                .andExpect(status().isForbidden());
     }
 }

@@ -1,6 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
 import com.qldtkhoa.qldtkhoa_app.dto.HocKyForm;
+import com.qldtkhoa.qldtkhoa_app.dto.HocKyOptionRow;
 import com.qldtkhoa.qldtkhoa_app.entity.HocKyNamHoc;
 import com.qldtkhoa.qldtkhoa_app.exception.BusinessRuleException;
 import com.qldtkhoa.qldtkhoa_app.repository.HocKyNamHocRepository;
@@ -108,5 +109,75 @@ class HocKyServiceTest {
         form.setHanRutHocPhan(LocalDate.of(2025, 9, 28));
         form.setHanKhoaDiem(LocalDate.of(2026, 1, 10));
         return form;
+    }
+
+    @Test
+    @DisplayName("findRecentTimetableTermOptions & findExpiredScheduleTermIds: Chỉ giữ 2 kỳ gần nhất cho SV/GV, kèm kỳ sắp tới cho Admin")
+    void findRecentTimetableTermOptionsAndExpired_respectWindowAndRoleFlag() {
+        HocKyNamHoc hk124 = new HocKyNamHoc("HK1_2024", "Học kỳ 1", 2024, LocalDate.of(2024, 9, 1), LocalDate.of(2025, 1, 15));
+        HocKyNamHoc hk224 = new HocKyNamHoc("HK2_2024", "Học kỳ 2", 2024, LocalDate.of(2025, 2, 1), LocalDate.of(2025, 6, 20));
+        HocKyNamHoc hk125 = new HocKyNamHoc("HK1_2025", "Học kỳ 1", 2025, LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 15));
+        HocKyNamHoc hk225 = new HocKyNamHoc("HK2_2025", "Học kỳ 2", 2025, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 6, 20));
+
+        when(hocKyNamHocRepository.findAllByOrderByNamHocDescMaHKAsc())
+                .thenReturn(List.of(hk225, hk125, hk224, hk124));
+        when(hocKyNamHocRepository.findCoveringTerms(LocalDate.of(2025, 10, 15)))
+                .thenReturn(List.of(hk125));
+
+        List<HocKyOptionRow> studentOrLecturer = hocKyService.findRecentTimetableTermOptions(false);
+        assertThat(studentOrLecturer).extracting(r -> r.maHK())
+                .containsExactly("HK1_2025", "HK2_2024");
+
+        List<HocKyOptionRow> adminWindow = hocKyService.findRecentTimetableTermOptions(true);
+        assertThat(adminWindow).extracting(r -> r.maHK())
+                .containsExactly("HK2_2025", "HK1_2025", "HK2_2024");
+
+        List<String> expired = hocKyService.findExpiredScheduleTermIds();
+        assertThat(expired).containsExactly("HK1_2024");
+    }
+
+    @Test
+    @DisplayName("findTermsForStudentUpToCurrent & student term filters: Chỉ giữ học kỳ từ khóa nhập học tới kỳ hiện tại")
+    void findTermsForStudentUpToCurrent_andStudentOptions_filterByCohortAndCurrentTerm() {
+        HocKyNamHoc hk124 = new HocKyNamHoc("HK1_2024", "Học kỳ 1", 2024, LocalDate.of(2024, 9, 1), LocalDate.of(2025, 1, 15));
+        HocKyNamHoc hk224 = new HocKyNamHoc("HK2_2024", "Học kỳ 2", 2024, LocalDate.of(2025, 2, 1), LocalDate.of(2025, 6, 20));
+        HocKyNamHoc hk125 = new HocKyNamHoc("HK1_2025", "Học kỳ 1", 2025, LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 15));
+        HocKyNamHoc hk225 = new HocKyNamHoc("HK2_2025", "Học kỳ 2", 2025, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 6, 20));
+
+        // Clock đang cố định tại 2025-10-15 -> kỳ hiện tại là HK1_2025
+        when(hocKyNamHocRepository.findAllByOrderByNamHocDescMaHKAsc())
+                .thenReturn(List.of(hk225, hk125, hk224, hk124));
+        when(hocKyNamHocRepository.findCoveringTerms(LocalDate.of(2025, 10, 15)))
+                .thenReturn(List.of(hk125));
+
+        // Khóa 2025 chỉ thấy HK1_2025 (không thấy HK2_2024, HK1_2024 trước nhập học và không thấy HK2_2025 tương lai)
+        assertThat(hocKyService.findTermsForStudentUpToCurrent(2025))
+                .extracting(hk -> hk.getMaHK())
+                .containsExactly("HK1_2025");
+
+        // Khóa 2024 thấy HK1_2025, HK2_2024, HK1_2024 (mới nhất lên đầu, bỏ HK2_2025 tương lai)
+        assertThat(hocKyService.findTermsForStudentUpToCurrent(2024))
+                .extracting(hk -> hk.getMaHK())
+                .containsExactly("HK1_2025", "HK2_2024", "HK1_2024");
+
+        // Khóa mới có namBatDau > kỳ hiện tại vẫn fallback an toàn về kỳ hiện tại
+        assertThat(hocKyService.findTermsForStudentUpToCurrent(2027))
+                .extracting(hk -> hk.getMaHK())
+                .containsExactly("HK1_2025");
+
+        // namBatDau == null thấy tất cả các kỳ từ quá khứ tới kỳ hiện tại
+        assertThat(hocKyService.findTermsForStudentUpToCurrent(null))
+                .extracting(hk -> hk.getMaHK())
+                .containsExactly("HK1_2025", "HK2_2024", "HK1_2024");
+
+        // TKB sinh viên: khóa 2025 chỉ thấy HK1_2025 (loại HK2_2024 trước nhập học)
+        assertThat(hocKyService.findRecentTimetableTermOptionsForStudent(2025))
+                .extracting(r -> r.maHK())
+                .containsExactly("HK1_2025");
+
+        // ĐKHP sinh viên: khóa 2025 vẫn thấy kỳ sắp mở HK2_2025 và kỳ hiện tại HK1_2025, bỏ 2024
+        assertThat(hocKyService.findRegistrationTermOptionsForStudent(2025))
+                .extracting(r -> r.maHK())
+                .containsExactly("HK2_2025", "HK1_2025");
     }
 }

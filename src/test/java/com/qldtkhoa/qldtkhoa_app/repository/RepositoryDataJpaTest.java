@@ -4,11 +4,16 @@ import com.qldtkhoa.qldtkhoa_app.dto.KhoaRow;
 import com.qldtkhoa.qldtkhoa_app.dto.NhanSuRow;
 import com.qldtkhoa.qldtkhoa_app.dto.NhatKyRow;
 import com.qldtkhoa.qldtkhoa_app.entity.BoMon;
+import com.qldtkhoa.qldtkhoa_app.entity.DangKyHocPhan;
 import com.qldtkhoa.qldtkhoa_app.entity.GiangVien;
 import com.qldtkhoa.qldtkhoa_app.entity.HocKyNamHoc;
+import com.qldtkhoa.qldtkhoa_app.entity.KetQuaHocTap;
 import com.qldtkhoa.qldtkhoa_app.entity.Khoa;
 import com.qldtkhoa.qldtkhoa_app.entity.KhoaNhapHoc;
+import com.qldtkhoa.qldtkhoa_app.entity.LichGiangDay;
 import com.qldtkhoa.qldtkhoa_app.entity.LopHanhChinh;
+import com.qldtkhoa.qldtkhoa_app.entity.LopHocPhan;
+import com.qldtkhoa.qldtkhoa_app.entity.MonHoc;
 import com.qldtkhoa.qldtkhoa_app.entity.NganhHoc;
 import com.qldtkhoa.qldtkhoa_app.entity.NhanSu;
 import com.qldtkhoa.qldtkhoa_app.entity.NhatKyHeThong;
@@ -18,6 +23,8 @@ import com.qldtkhoa.qldtkhoa_app.entity.TaiKhoan;
 import com.qldtkhoa.qldtkhoa_app.entity.VaiTro;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.GioiTinh;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.LoaiQuyetDinh;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiSinhVien;
 import com.qldtkhoa.qldtkhoa_app.util.LikeUtils;
 import jakarta.persistence.EntityManager;
@@ -70,6 +77,16 @@ class RepositoryDataJpaTest {
     private QuyetDinhHocVuRepository quyetDinhHocVuRepository;
     @Autowired
     private NhatKyHeThongRepository nhatKyHeThongRepository;
+    @Autowired
+    private MonHocRepository monHocRepository;
+    @Autowired
+    private LopHocPhanRepository lopHocPhanRepository;
+    @Autowired
+    private LichGiangDayRepository lichGiangDayRepository;
+    @Autowired
+    private DangKyHocPhanRepository dangKyHocPhanRepository;
+    @Autowired
+    private KetQuaHocTapRepository ketQuaHocTapRepository;
 
     @Test
     @DisplayName("Converter & QĐHV đến hạn: Lưu nhãn tiếng Việt đúng chuẩn và truy vấn đúng sinh viên có QĐHV đến hạn")
@@ -136,11 +153,14 @@ class RepositoryDataJpaTest {
         em.clear();
 
         Page<KhoaRow> escapedSearch = khoaRepository.searchRows(
-                LikeUtils.escape("100%_"), PageRequest.of(0, 10, Sort.by("maKhoa").ascending()));
+                LikeUtils.escape("100%_"),
+                PageRequest.of(0, 10, Sort.by(Khoa::getMaKhoa).ascending()));
         assertThat(escapedSearch.getContent()).extracting(r -> r.maKhoa()).containsExactly("K_100");
         assertThat(escapedSearch.getContent().get(0).soBoMon()).isEqualTo(1L);
 
-        Page<NhanSuRow> nsPage = nhanSuRepository.searchRows("", "GIANG_VIEN", PageRequest.of(0, 10, Sort.by("maNS").ascending()));
+        Page<NhanSuRow> nsPage = nhanSuRepository.searchRows(
+                "", "GIANG_VIEN",
+                PageRequest.of(0, 10, Sort.by(NhanSu::getMaNS).ascending()));
         assertThat(nsPage.getContent()).hasSize(1);
         assertThat(nsPage.getContent().get(0).isGiangVien()).isTrue();
         assertThat(nsPage.getContent().get(0).tenBoMon()).isEqualTo("Hệ thống thông tin");
@@ -195,5 +215,146 @@ class RepositoryDataJpaTest {
         List<NhatKyRow> logExport = nhatKyHeThongRepository.findForExport(
                 LikeUtils.escape("100%_"), null, null, PageRequest.of(0, 5000));
         assertThat(logExport).extracting(r -> r.maBanGhi()).containsExactly("L2", "L1");
+    }
+
+    @Test
+    @DisplayName("Timetable & Section JPQL với named enum parameters: Trả đúng lịch SV (Hợp lệ/Cấm thi) và loại lớp Đã hủy")
+    void timetableQueries_namedEnumParameters_returnExpectedSlotsAndExcludeCancelled() {
+        VaiTro vtGv = vaiTroRepository.saveAndFlush(new VaiTro("GIANG_VIEN", "Giảng viên"));
+        VaiTro vtSv = vaiTroRepository.saveAndFlush(new VaiTro("SINH_VIEN", "Sinh viên"));
+        Khoa khoa = khoaRepository.saveAndFlush(new Khoa("CNTT", "CNTT", 1995));
+        BoMon bm = boMonRepository.saveAndFlush(new BoMon("CNPM", "CNPM", khoa));
+        NganhHoc nganh = nganhHocRepository.saveAndFlush(new NganhHoc("CNTT_N", "CNTT", khoa));
+        KhoaNhapHoc kh = khoaNhapHocRepository.saveAndFlush(new KhoaNhapHoc("K66", 2025));
+
+        TaiKhoan tkGv = taiKhoanRepository.saveAndFlush(new TaiKhoan("gv@edu.vn", "$2a$10$hash", vtGv, true));
+        NhanSu ns = nhanSuRepository.saveAndFlush(new NhanSu("GV01", "TS. A", tkGv));
+        GiangVien gv = giangVienRepository.saveAndFlush(new GiangVien(ns, null, "TS", bm));
+        LopHanhChinh lhc = lopHanhChinhRepository.saveAndFlush(new LopHanhChinh("K66_CNTT", "K66 CNTT", nganh, kh, gv));
+
+        TaiKhoan tkSv = taiKhoanRepository.saveAndFlush(new TaiKhoan("sv@edu.vn", "$2a$10$hash", vtSv, true));
+        SinhVien sv = sinhVienRepository.saveAndFlush(new SinhVien(
+                "SV66_02", "Lê Tường Vy", LocalDate.of(2007, 4, 10), GioiTinh.NU, tkSv, TrangThaiSinhVien.DANG_HOC, lhc));
+
+        HocKyNamHoc hk = hocKyNamHocRepository.saveAndFlush(new HocKyNamHoc(
+                "HK1_2026", "Học kỳ 1", 2026, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15)));
+
+        MonHoc mon1 = monHocRepository.saveAndFlush(new MonHoc("M1", "CTDL", 3, 2, 1, 0.2, 0.3, 0.5, bm));
+        MonHoc mon2 = monHocRepository.saveAndFlush(new MonHoc("M2", "LTHĐT", 3, 2, 1, 0.2, 0.3, 0.5, bm));
+        MonHoc mon3 = monHocRepository.saveAndFlush(new MonHoc("M3", "TRR", 3, 3, 0, 0.2, 0.3, 0.5, bm));
+        MonHoc mon4 = monHocRepository.saveAndFlush(new MonHoc("M4", "TKW", 3, 2, 1, 0.2, 0.3, 0.5, bm));
+        MonHoc mon5 = monHocRepository.saveAndFlush(new MonHoc("M5", "THDC", 2, 1, 1, 0.2, 0.3, 0.5, bm));
+
+        LopHocPhan lhpHopLe = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_OK", mon1, gv, hk, 40, TrangThaiLop.DA_CHOT_DANH_SACH));
+        LopHocPhan lhpCamThi = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_CT", mon2, gv, hk, 40, TrangThaiLop.DA_CHOT_DANH_SACH));
+        LopHocPhan lhpRut = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_RUT", mon3, gv, hk, 40, TrangThaiLop.CHO_MO));
+        LopHocPhan lhpHuy = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_HUY", mon4, gv, hk, 40, TrangThaiLop.DA_HUY));
+        lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_UNSCH", mon5, gv, hk, 40, TrangThaiLop.CHO_MO));
+
+        lichGiangDayRepository.saveAndFlush(new LichGiangDay(lhpHopLe, 2, 1, 3, "PM_101"));
+        lichGiangDayRepository.saveAndFlush(new LichGiangDay(lhpCamThi, 4, 7, 9, "PM_102"));
+        lichGiangDayRepository.saveAndFlush(new LichGiangDay(lhpRut, 5, 1, 3, "A_201"));
+        lichGiangDayRepository.saveAndFlush(new LichGiangDay(lhpHuy, 6, 7, 9, "A_201"));
+
+        dangKyHocPhanRepository.saveAndFlush(DangKyHocPhan.of(sv, lhpHopLe));
+        DangKyHocPhan dkCamThi = DangKyHocPhan.of(sv, lhpCamThi);
+        dkCamThi.setTrangThaiDangKy(TrangThaiDangKy.CAM_THI);
+        dangKyHocPhanRepository.saveAndFlush(dkCamThi);
+        DangKyHocPhan dkRut = DangKyHocPhan.of(sv, lhpRut);
+        dkRut.setTrangThaiDangKy(TrangThaiDangKy.DA_RUT_LOP);
+        dangKyHocPhanRepository.saveAndFlush(dkRut);
+        dangKyHocPhanRepository.saveAndFlush(DangKyHocPhan.of(sv, lhpHuy));
+
+        em.flush();
+        em.clear();
+
+        List<LichGiangDay> svSlots = lichGiangDayRepository.findStudentWeeklyTimetable(
+                "SV66_02", "HK1_2026", List.of(TrangThaiDangKy.HOP_LE, TrangThaiDangKy.CAM_THI), TrangThaiLop.DA_HUY);
+        assertThat(svSlots).extracting(s -> s.getLopHocPhan().getMaLHP())
+                .containsExactly("LHP_OK", "LHP_CT");
+
+        List<LichGiangDay> gvSlots = lichGiangDayRepository.findLecturerWeeklyTimetable(
+                "GV01", "HK1_2026", TrangThaiLop.DA_HUY);
+        assertThat(gvSlots).extracting(s -> s.getLopHocPhan().getMaLHP())
+                .containsExactly("LHP_OK", "LHP_CT", "LHP_RUT");
+
+        List<LichGiangDay> roomSlots = lichGiangDayRepository.findRoomWeeklyTimetable(
+                "A_201", "HK1_2026", TrangThaiLop.DA_HUY);
+        assertThat(roomSlots).extracting(s -> s.getLopHocPhan().getMaLHP())
+                .containsExactly("LHP_RUT");
+
+        assertThat(lopHocPhanRepository.findUnscheduledSections("HK1_2026", TrangThaiLop.DA_HUY))
+                .extracting(l -> l.getMaLHP())
+                .containsExactly("LHP_UNSCH");
+        assertThat(lopHocPhanRepository.findActiveSectionsByHocKy("HK1_2026", TrangThaiLop.DA_HUY))
+                .extracting(l -> l.getMaLHP())
+                .doesNotContain(lhpHuy.getMaLHP())
+                .contains("LHP_OK", "LHP_UNSCH");
+    }
+
+    @Test
+    @DisplayName("KetQuaHocTapRepository: findPassedResultsBeforeTerm & findPassedResultsForSubjectBeforeTerm lọc đúng điểm đạt trước kỳ")
+    void passedResultsBeforeTerm_filtersScoreStatusAndTermBoundary() {
+        VaiTro vtGv = vaiTroRepository.saveAndFlush(new VaiTro("GIANG_VIEN", "Giảng viên"));
+        VaiTro vtSv = vaiTroRepository.saveAndFlush(new VaiTro("SINH_VIEN", "Sinh viên"));
+        Khoa khoa = khoaRepository.saveAndFlush(new Khoa("CNTT", "CNTT", 1995));
+        BoMon bm = boMonRepository.saveAndFlush(new BoMon("CNPM", "CNPM", khoa));
+        NganhHoc nganh = nganhHocRepository.saveAndFlush(new NganhHoc("CNTT_N", "CNTT", khoa));
+        KhoaNhapHoc kh = khoaNhapHocRepository.saveAndFlush(new KhoaNhapHoc("K65", 2024));
+
+        TaiKhoan tkGv = taiKhoanRepository.saveAndFlush(new TaiKhoan("gv@edu.vn", "$2a$10$hash", vtGv, true));
+        NhanSu ns = nhanSuRepository.saveAndFlush(new NhanSu("GV01", "TS. A", tkGv));
+        GiangVien gv = giangVienRepository.saveAndFlush(new GiangVien(ns, null, "TS", bm));
+        LopHanhChinh lhc = lopHanhChinhRepository.saveAndFlush(new LopHanhChinh("K65_CNTT", "K65 CNTT", nganh, kh, gv));
+
+        TaiKhoan tkSv = taiKhoanRepository.saveAndFlush(new TaiKhoan("sv@edu.vn", "$2a$10$hash", vtSv, true));
+        SinhVien sv = sinhVienRepository.saveAndFlush(new SinhVien(
+                "SV65_04", "Lê Đại Phát", LocalDate.of(2006, 1, 5), GioiTinh.NAM, tkSv, TrangThaiSinhVien.DANG_HOC, lhc));
+
+        HocKyNamHoc hk125 = hocKyNamHocRepository.saveAndFlush(new HocKyNamHoc(
+                "HK1_2025", "Học kỳ 1", 2025, LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 15)));
+        HocKyNamHoc hk126 = hocKyNamHocRepository.saveAndFlush(new HocKyNamHoc(
+                "HK1_2026", "Học kỳ 1", 2026, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15)));
+
+        MonHoc thdc = monHocRepository.saveAndFlush(new MonHoc("THDC", "Tin học đại cương", 3, 2, 1, 0.2, 0.3, 0.5, bm));
+        MonHoc ctdl = monHocRepository.saveAndFlush(new MonHoc("CTDLVGT", "CTDL&GT", 3, 2, 1, 0.2, 0.3, 0.5, bm));
+
+        LopHocPhan lhpPass = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_251_THDC_01", thdc, gv, hk125, 40, TrangThaiLop.DA_KHOA_DIEM));
+        LopHocPhan lhpFail = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_251_CTDL_01", ctdl, gv, hk125, 40, TrangThaiLop.DA_KHOA_DIEM));
+        LopHocPhan lhpSameTerm = lopHocPhanRepository.saveAndFlush(
+                new LopHocPhan("LHP_261_THDC_01", thdc, gv, hk126, 40, TrangThaiLop.DA_CHOT_DANH_SACH));
+
+        DangKyHocPhan dkPass = dangKyHocPhanRepository.saveAndFlush(DangKyHocPhan.of(sv, lhpPass));
+        DangKyHocPhan dkFail = dangKyHocPhanRepository.saveAndFlush(DangKyHocPhan.of(sv, lhpFail));
+        DangKyHocPhan dkSameTerm = dangKyHocPhanRepository.saveAndFlush(DangKyHocPhan.of(sv, lhpSameTerm));
+
+        ketQuaHocTapRepository.saveAndFlush(new KetQuaHocTap(dkPass, 5.5, 5.5, 5.5));
+        ketQuaHocTapRepository.saveAndFlush(new KetQuaHocTap(dkFail, 3.0, 3.0, 3.0));
+        ketQuaHocTapRepository.saveAndFlush(new KetQuaHocTap(dkSameTerm, 8.0, 8.0, 8.0));
+        em.flush();
+
+        // DiemTong là cột insertable=false, updatable=false (computed trên SQL Server) -> cập nhật trực tiếp trên H2
+        em.createNativeQuery("UPDATE KetQuaHocTap SET DiemTong = 5.5 WHERE MaSV = 'SV65_04' AND MaLHP = 'LHP_251_THDC_01'").executeUpdate();
+        em.createNativeQuery("UPDATE KetQuaHocTap SET DiemTong = 3.0 WHERE MaSV = 'SV65_04' AND MaLHP = 'LHP_251_CTDL_01'").executeUpdate();
+        em.createNativeQuery("UPDATE KetQuaHocTap SET DiemTong = 8.0 WHERE MaSV = 'SV65_04' AND MaLHP = 'LHP_261_THDC_01'").executeUpdate();
+        em.flush();
+        em.clear();
+
+        List<KetQuaHocTap> passedAll = ketQuaHocTapRepository.findPassedResultsBeforeTerm(
+                "SV65_04", 4.0, LocalDate.of(2026, 9, 1), TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_HUY);
+        assertThat(passedAll).extracting(k -> k.getId().getMaLHP()).containsExactly("LHP_251_THDC_01");
+        assertThat(passedAll.get(0).getDangKy().getLopHocPhan().getHocKy().getMaHK()).isEqualTo("HK1_2025");
+
+        List<KetQuaHocTap> passedThdc = ketQuaHocTapRepository.findPassedResultsForSubjectBeforeTerm(
+                "SV65_04", "THDC", 4.0, LocalDate.of(2026, 9, 1), TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_HUY);
+        assertThat(passedThdc).extracting(k -> k.getId().getMaLHP()).containsExactly("LHP_251_THDC_01");
+        assertThat(passedThdc.get(0).getDiemTong()).isEqualTo(5.5);
     }
 }

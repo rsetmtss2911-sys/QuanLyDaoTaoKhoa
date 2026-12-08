@@ -1,5 +1,6 @@
 package com.qldtkhoa.qldtkhoa_app.controller.admin;
 
+import com.qldtkhoa.qldtkhoa_app.dto.CTDTBatchUpdateForm;
 import com.qldtkhoa.qldtkhoa_app.dto.CTDTForm;
 import com.qldtkhoa.qldtkhoa_app.dto.CTDTRow;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.KhoiKienThuc;
@@ -38,6 +39,11 @@ public class ChuongTrinhDaoTaoController {
     @InitBinder("form")
     public void initFormBinder(WebDataBinder binder) {
         binder.setAllowedFields("maNganh", "maKhoaHoc", "maMon", "khoiKienThuc", "loaiHocPhan", "hocKyChuan");
+    }
+
+    @InitBinder("batchForm")
+    public void initBatchFormBinder(WebDataBinder binder) {
+        binder.setAllowedFields("maNganh", "maKhoaHoc", "items*");
     }
 
     @GetMapping
@@ -97,6 +103,25 @@ public class ChuongTrinhDaoTaoController {
         }
         redirect.addAttribute("maNganh", form.getMaNganh());
         redirect.addAttribute("maKhoaHoc", form.getMaKhoaHoc());
+        return "redirect:/admin/ctdt";
+    }
+
+    @PostMapping("/update-batch")
+    public String updateCoursesBatch(@Valid @ModelAttribute("batchForm") CTDTBatchUpdateForm batchForm,
+                                     BindingResult result,
+                                     RedirectAttributes redirect) {
+        if (result.hasErrors()) {
+            redirect.addFlashAttribute("flash", FlashMessage.danger("ctdt.update.invalid"));
+        } else {
+            int updated = ctdtService.updateCoursesBatch(batchForm);
+            if (updated > 0) {
+                redirect.addFlashAttribute("flash", FlashMessage.success("ctdt.batchUpdated", updated));
+            } else {
+                redirect.addFlashAttribute("flash", FlashMessage.info("ctdt.batchEmpty"));
+            }
+        }
+        redirect.addAttribute("maNganh", batchForm.getMaNganh());
+        redirect.addAttribute("maKhoaHoc", batchForm.getMaKhoaHoc());
         return "redirect:/admin/ctdt";
     }
 

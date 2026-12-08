@@ -122,10 +122,28 @@ public class DangKyHocPhanService {
         Set<String> passedBeforeTerm = new HashSet<>(ketQuaHocTapRepository.findPassedMaMonBeforeTerm(
                 maSV, academicPolicy.passScore(), termStart, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_HUY));
 
-        Set<String> curriculumSubjects = resolveCurriculumSubjects(sv);
+        Map<String, List<KetQuaHocTap>> passedResultsByMon = groupPassedResultsByMon(
+                ketQuaHocTapRepository.findPassedResultsBeforeTerm(
+                        maSV, academicPolicy.passScore(), termStart, TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_HUY));
+
+        Map<String, Integer> curriculumTermMap = resolveCurriculumTermMap(sv);
+        Set<String> curriculumSubjects = curriculumTermMap.keySet();
+        Integer studentTermNumber = resolveStudentTermNumber(sv, term);
 
         Map<String, Long> finalEnrolledMap = enrolledCountMap;
-        return sections.stream().map(lhp -> {
+        return sections.stream().filter(lhp -> {
+            if (registeredLhpIds.contains(lhp.getMaLHP())) {
+                return true;
+            }
+            String maMon = lhp.getMonHoc().getMaMon();
+            Integer hocKyChuan = curriculumTermMap.get(maMon);
+            if (hocKyChuan != null && hocKyChuan > 0
+                    && studentTermNumber != null && hocKyChuan > studentTermNumber) {
+                return false;
+            }
+            ImprovementStatus imp = evaluateImprovementEligibility(passedResultsByMon.get(maMon), term);
+            return !imp.alreadyPassed() || imp.eligibleForImprovement();
+        }).map(lhp -> {
             String maLHP = lhp.getMaLHP();
             String maMon = lhp.getMonHoc().getMaMon();
             boolean daDangKy = registeredLhpIds.contains(maLHP);
@@ -171,9 +189,13 @@ public class DangKyHocPhanService {
 
             String warningNote = null;
             if (blockReason == null && !daDangKy) {
+                ImprovementStatus imp = evaluateImprovementEligibility(passedResultsByMon.get(maMon), term);
                 if (!curriculumSubjects.isEmpty() && !curriculumSubjects.contains(maMon)) {
                     warningNote = "Môn ngoài khung CTĐT của lớp hành chính";
-                } else if (passedBeforeTerm.contains(maMon)) {
+                } else if (imp.alreadyPassed() && imp.eligibleForImprovement()) {
+                    warningNote = String.format(Locale.US,
+                            "Đăng ký học cải thiện điểm (Điểm hiện tại: %.1f)", imp.bestScore());
+                } else if (passedBeforeTerm.contains(maMon) && !imp.alreadyPassed()) {
                     warningNote = "Đăng ký học cải thiện điểm";
                 }
             }
@@ -287,6 +309,32 @@ public class DangKyHocPhanService {
                 maSV, maMon, maHK, ACTIVE_REG_STATUSES, TrangThaiLop.DA_HUY);
         if (duplicateSubject) {
             throw new BusinessRuleException("reg.duplicateSubject", lockedLhp.getMonHoc().getTenMon());
+        }
+
+        // Chặn đăng ký học vượt học kỳ chuẩn trong khung CTĐT (ví dụ chuyên đề HK7 khi SV đang học HK3)
+        Map<String, Integer> curriculumTermMap = resolveCurriculumTermMap(sv);
+        Integer hocKyChuan = curriculumTermMap.get(maMon);
+        Integer studentTermNumber = resolveStudentTermNumber(sv, hocKy);
+        if (hocKyChuan != null && hocKyChuan > 0
+                && studentTermNumber != null && hocKyChuan > studentTermNumber) {
+            throw new BusinessRuleException("reg.futureCurriculumTerm",
+                    lockedLhp.getMonHoc().getTenMon(), hocKyChuan, studentTermNumber);
+        }
+
+        // Chặn đăng ký học cải thiện nếu điểm >= ngưỡng (7.0) hoặc không cùng loại HK1/HK2 ở năm học sau
+        List<KetQuaHocTap> subjectPassedResults = ketQuaHocTapRepository.findPassedResultsForSubjectBeforeTerm(
+                maSV, maMon, academicPolicy.passScore(), hocKy.getNgayBatDau(),
+                TrangThaiDangKy.HOP_LE, TrangThaiLop.DA_HUY);
+        ImprovementStatus improvementStatus = evaluateImprovementEligibility(subjectPassedResults, hocKy);
+        if (improvementStatus.alreadyPassed() && !improvementStatus.eligibleForImprovement()) {
+            if ("reg.improvement.scoreTooHigh".equals(improvementStatus.rejectReasonKey())) {
+                throw new BusinessRuleException("reg.improvement.scoreTooHigh",
+                        lockedLhp.getMonHoc().getTenMon(),
+                        String.format(Locale.US, "%.1f", improvementStatus.bestScore()),
+                        String.format(Locale.US, "%.1f", effectiveMaxImprovementScore()));
+            }
+            throw new BusinessRuleException("reg.improvement.termMismatch",
+                    lockedLhp.getMonHoc().getTenMon());
         }
 
         // Kiểm tra môn tiên quyết phải đạt ở học kỳ trước đó (loại trừ lớp Đã hủy và Đã
@@ -445,19 +493,159 @@ public class DangKyHocPhanService {
         return deadline == null || !today.isAfter(deadline);
     }
 
-    private Set<String> resolveCurriculumSubjects(SinhVien sv) {
+    private record ImprovementStatus(boolean alreadyPassed, boolean eligibleForImprovement,
+                                     Double bestScore, String rejectReasonKey) {
+    }
+
+    private double effectiveMaxImprovementScore() {
+        double threshold = academicPolicy.maxImprovementScore();
+        return threshold > 0 ? threshold : 7.0;
+    }
+
+    private Map<String, List<KetQuaHocTap>> groupPassedResultsByMon(List<KetQuaHocTap> passedResults) {
+        Map<String, List<KetQuaHocTap>> grouped = new HashMap<>();
+        if (passedResults == null) {
+            return grouped;
+        }
+        for (KetQuaHocTap kq : passedResults) {
+            if (kq == null || kq.getDangKy() == null
+                    || kq.getDangKy().getLopHocPhan() == null
+                    || kq.getDangKy().getLopHocPhan().getMonHoc() == null) {
+                continue;
+            }
+            String maMon = kq.getDangKy().getLopHocPhan().getMonHoc().getMaMon();
+            if (maMon != null) {
+                grouped.computeIfAbsent(maMon, k -> new ArrayList<>()).add(kq);
+            }
+        }
+        return grouped;
+    }
+
+    /**
+     * Đánh giá điều kiện học cải thiện theo quy chế:
+     * 1) Điểm đạt cao nhất phải nằm trong [passScore (4.0), maxImprovementScore (7.0));
+     * 2) Chỉ được học cải thiện vào cùng loại học kỳ (HK1 với HK1, HK2 với HK2) ở năm học sau.
+     */
+    private ImprovementStatus evaluateImprovementEligibility(List<KetQuaHocTap> passedAttempts,
+                                                             HocKyNamHoc targetTerm) {
+        if (passedAttempts == null || passedAttempts.isEmpty()) {
+            return new ImprovementStatus(false, false, null, null);
+        }
+        Double bestScore = null;
+        for (KetQuaHocTap kq : passedAttempts) {
+            if (kq != null && kq.getDiemTong() != null) {
+                bestScore = bestScore == null ? kq.getDiemTong() : Math.max(bestScore, kq.getDiemTong());
+            }
+        }
+        if (bestScore == null) {
+            return new ImprovementStatus(false, false, null, null);
+        }
+        if (bestScore >= effectiveMaxImprovementScore()) {
+            return new ImprovementStatus(true, false, bestScore, "reg.improvement.scoreTooHigh");
+        }
+
+        Integer targetParity = resolveTermParity(targetTerm);
+        Integer targetYear = targetTerm != null && targetTerm.getNamHoc() != null && targetTerm.getNamHoc() > 0
+                ? targetTerm.getNamHoc()
+                : null;
+
+        boolean hasMatchingPriorTerm = false;
+        boolean hasSameOrLaterYearAttempt = false;
+        for (KetQuaHocTap kq : passedAttempts) {
+            HocKyNamHoc attemptTerm = (kq != null && kq.getDangKy() != null && kq.getDangKy().getLopHocPhan() != null)
+                    ? kq.getDangKy().getLopHocPhan().getHocKy()
+                    : null;
+            Integer attemptYear = attemptTerm != null && attemptTerm.getNamHoc() != null && attemptTerm.getNamHoc() > 0
+                    ? attemptTerm.getNamHoc()
+                    : null;
+            Integer attemptParity = resolveTermParity(attemptTerm);
+
+            if (targetYear != null && attemptYear != null && attemptYear >= targetYear) {
+                hasSameOrLaterYearAttempt = true;
+            }
+            boolean parityMatches = targetParity == null || attemptParity == null || targetParity.equals(attemptParity);
+            boolean yearIsStrictlyAfter = targetYear == null || attemptYear == null || targetYear > attemptYear;
+            if (parityMatches && yearIsStrictlyAfter) {
+                hasMatchingPriorTerm = true;
+            }
+        }
+
+        if (!hasSameOrLaterYearAttempt && hasMatchingPriorTerm) {
+            return new ImprovementStatus(true, true, bestScore, null);
+        }
+        return new ImprovementStatus(true, false, bestScore, "reg.improvement.termMismatch");
+    }
+
+    private Integer resolveTermParity(HocKyNamHoc hk) {
+        if (hk == null) {
+            return null;
+        }
+        if (hk.getMaHK() != null) {
+            String code = hk.getMaHK().trim().toUpperCase(Locale.ROOT);
+            if (code.startsWith("HK1") || code.matches(".*_1$") || code.matches("\\d{4}1")) {
+                return 1;
+            }
+            if (code.startsWith("HK2") || code.matches(".*_2$") || code.matches("\\d{4}2")) {
+                return 2;
+            }
+        }
+        if (hk.getTenHK() != null) {
+            String name = hk.getTenHK().trim().toLowerCase(Locale.ROOT);
+            if (name.contains("học kỳ 1") || name.contains("hk 1") || name.contains("kỳ 1")) {
+                return 1;
+            }
+            if (name.contains("học kỳ 2") || name.contains("hk 2") || name.contains("kỳ 2")) {
+                return 2;
+            }
+        }
+        if (hk.getNgayBatDau() != null) {
+            int month = hk.getNgayBatDau().getMonthValue();
+            if (month >= 8) {
+                return 1;
+            }
+            if (month <= 5) {
+                return 2;
+            }
+        }
+        return null;
+    }
+
+    private Integer resolveStudentTermNumber(SinhVien sv, HocKyNamHoc targetTerm) {
+        if (sv == null || sv.getLopHanhChinh() == null
+                || sv.getLopHanhChinh().getKhoaNhapHoc() == null
+                || targetTerm == null) {
+            return null;
+        }
+        Integer namBatDau = sv.getLopHanhChinh().getKhoaNhapHoc().getNamBatDau();
+        Integer termYear = targetTerm.getNamHoc();
+        Integer termParity = resolveTermParity(targetTerm);
+        if (namBatDau == null || namBatDau <= 0 || termYear == null || termYear <= 0 || termParity == null) {
+            return null;
+        }
+        int termNumber = (termYear - namBatDau) * 2 + termParity;
+        return termNumber > 0 ? termNumber : null;
+    }
+
+    private Map<String, Integer> resolveCurriculumTermMap(SinhVien sv) {
         if (sv == null || sv.getLopHanhChinh() == null
                 || sv.getLopHanhChinh().getNganhHoc() == null
                 || sv.getLopHanhChinh().getKhoaNhapHoc() == null) {
-            return Set.of();
+            return Map.of();
         }
         String maNganh = sv.getLopHanhChinh().getNganhHoc().getMaNganh();
         String maKhoa = sv.getLopHanhChinh().getKhoaNhapHoc().getMaKhoaHoc();
-        return chuongTrinhDaoTaoRepository
-                .findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc(maNganh, maKhoa)
-                .stream()
-                .map(c -> c.getMonHoc().getMaMon())
-                .collect(Collectors.toSet());
+        List<ChuongTrinhDaoTao> items = chuongTrinhDaoTaoRepository
+                .findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc(maNganh, maKhoa);
+        if (items == null || items.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Integer> map = new HashMap<>();
+        for (ChuongTrinhDaoTao c : items) {
+            if (c != null && c.getMonHoc() != null && c.getMonHoc().getMaMon() != null) {
+                map.put(c.getMonHoc().getMaMon(), c.getHocKyChuan());
+            }
+        }
+        return map;
     }
 
     private String findScheduleConflict(List<LichGiangDay> newSchedules,

@@ -114,6 +114,10 @@
         <a class="btn btn-sm btn-outline-danger" th:href="@{/admin/quyet-dinh/new}">
           <i class="bi bi-file-earmark-plus me-1"></i> Ban hành quyết định
         </a>
+        <a th:if="${eligibleGraduationCount != null and eligibleGraduationCount > 0}"
+           class="btn btn-sm btn-success" th:href="@{/admin/quyet-dinh/xet-tot-nghiep}">
+          <i class="bi bi-mortarboard-fill me-1"></i> Xét tốt nghiệp (<span th:text="${eligibleGraduationCount}">0</span> SV đủ ĐK)
+        </a>
         <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/tai-khoan}" sec:authorize="hasRole('ADMIN')">
           <i class="bi bi-shield-lock me-1"></i> Cấp tài khoản
         </a>
@@ -255,6 +259,75 @@
               Lý do: Điểm trung bình dưới chuẩn
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Panel 4: Điều phối luồng Đăng ký Học phần (chỉ ADMIN) -->
+      <div class="qd-panel" sec:authorize="hasRole('ADMIN')" th:if="${registrationRouting != null}">
+        <div class="qd-panel-header d-flex justify-content-between align-items-center">
+          <h2 class="qd-panel-title mb-0">
+            <i class="bi bi-sliders2 me-1 text-primary" aria-hidden="true"></i>Điều phối Đăng ký Học phần
+          </h2>
+          <span class="badge"
+                th:classappend="${registrationRouting.activeEngine.name() == 'SP'} ? 'bg-warning text-dark' : 'bg-primary'"
+                th:text="${registrationRouting.activeEngine.label}">
+            Java + Trigger
+          </span>
+        </div>
+
+        <div class="p-3">
+          <div class="row g-2 small mb-3">
+            <div class="col-6">
+              <div class="text-muted">Chế độ hiện tại</div>
+              <div class="fw-semibold text-dark" th:text="${registrationRouting.configuredMode.label}">Tự động (Adaptive)</div>
+            </div>
+            <div class="col-3">
+              <div class="text-muted">Đang xử lý</div>
+              <div class="fw-semibold text-dark" th:text="${registrationRouting.currentInFlight}">0</div>
+            </div>
+            <div class="col-3">
+              <div class="text-muted">Tốc độ (req/s)</div>
+              <div class="fw-semibold text-dark" th:text="${#numbers.formatDecimal(registrationRouting.currentRps, 1, 2)}">0.00</div>
+            </div>
+            <div class="col-4">
+              <div class="text-muted">Lượt Java</div>
+              <div class="fw-semibold text-primary" th:text="${registrationRouting.javaExecutions}">0</div>
+            </div>
+            <div class="col-4">
+              <div class="text-muted">Lượt SP</div>
+              <div class="fw-semibold text-warning" th:text="${registrationRouting.spExecutions}">0</div>
+            </div>
+            <div class="col-4">
+              <div class="text-muted">Tự chuyển</div>
+              <div class="fw-semibold text-dark" th:text="${registrationRouting.autoSwitchCount}">0</div>
+            </div>
+          </div>
+
+          <div class="text-muted small border-top pt-2 mb-3">
+            <div>
+              Ngưỡng bật SP:
+              <span class="fw-medium text-dark"
+                    th:text="${'inFlight >= ' + registrationRouting.highInFlightThreshold + ' | RPS >= ' + registrationRouting.highRpsThreshold + ' | Cooldown ' + registrationRouting.spCooldownSeconds + 's'}">
+                inFlight >= 10 | RPS >= 20 | Cooldown 60s
+              </span>
+            </div>
+            <div class="mt-1" th:text="${'Trạng thái chuyển gần nhất: ' + registrationRouting.lastSwitchReason}">
+              Trạng thái chuyển gần nhất: Khởi tạo mặc định
+            </div>
+          </div>
+
+          <form method="post" th:action="@{/admin/dashboard/registration-routing}" class="d-flex flex-wrap gap-2">
+            <input type="hidden" name="maHK" th:if="${dashboard.currentHk != null}" th:value="${dashboard.currentHk}" />
+            <button th:each="m : ${routingModes}"
+                    type="submit"
+                    name="mode"
+                    th:value="${m.name()}"
+                    class="btn btn-sm"
+                    th:classappend="${registrationRouting.configuredMode == m} ? 'btn-primary' : 'btn-outline-secondary'"
+                    th:text="${m.label}">
+              Tự động (Adaptive)
+            </button>
+          </form>
         </div>
       </div>
     </div>

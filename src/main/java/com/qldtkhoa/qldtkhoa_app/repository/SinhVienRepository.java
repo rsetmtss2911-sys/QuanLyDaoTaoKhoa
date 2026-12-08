@@ -76,4 +76,7 @@ public interface SinhVienRepository extends JpaRepository<SinhVien, String> {
                                  Pageable pageable);
 
     long countByTrangThaiHienTai(TrangThaiSinhVien status);
+
+    @EntityGraph(attributePaths = {"lopHanhChinh", "lopHanhChinh.nganhHoc", "lopHanhChinh.khoaNhapHoc"})
+    List<SinhVien> findByTrangThaiHienTai(TrangThaiSinhVien status);
 }

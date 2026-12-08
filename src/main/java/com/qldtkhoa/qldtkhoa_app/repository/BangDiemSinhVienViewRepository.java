@@ -8,6 +8,8 @@ import java.util.List;
 
 public interface BangDiemSinhVienViewRepository extends ReadOnlyRepository<BangDiemSinhVienView, DangKyHocPhanId> {
 
+    List<BangDiemSinhVienView> findById_MaSVOrderByNamHocAscMaHKAscTenMonAsc(String maSV);
+
     List<BangDiemSinhVienView> findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc(String maSV);
 
     List<BangDiemSinhVienView> findById_MaSVInOrderByNamHocDescMaHKAscTenMonAsc(Collection<String> maSVs);

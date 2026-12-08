@@ -40,27 +40,33 @@
   </div>
 
   <!-- Thanh thông tin tiến độ tích lũy tín chỉ học kỳ -->
-  <div class="card border-0 shadow-sm rounded-3 p-3 bg-white mb-4">
+  <div class="card border-0 shadow-sm rounded-3 p-3 bg-white mb-4"
+       th:with="minCredits=${effectiveMinCredits != null ? effectiveMinCredits : policy.minCreditsPerTerm()},
+                isFinalExempt=${finalTermExempt == true}">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
       <div>
         <div class="text-muted small">Số tín chỉ đã đăng ký hợp lệ</div>
         <div class="d-flex align-items-baseline gap-2">
           <span class="h3 fw-bold mb-0"
-                th:classappend="${totalCredits >= policy.minCreditsPerTerm() and totalCredits <= policy.maxCreditsPerTerm() ? 'text-success' : (totalCredits < policy.minCreditsPerTerm() ? 'text-warning' : 'text-danger')}"
+                th:classappend="${totalCredits >= minCredits and totalCredits <= policy.maxCreditsPerTerm() ? 'text-success' : (totalCredits < minCredits ? 'text-warning' : 'text-danger')}"
                 th:text="${totalCredits + ' TC'}">18 TC</span>
-          <span class="text-muted small" th:text="${'(Tối thiểu: ' + policy.minCreditsPerTerm() + ' TC, Tối đa: ' + policy.maxCreditsPerTerm() + ' TC)'}">
-            (Tối thiểu 14 TC, Tối đa 25 TC)
+          <span class="text-muted small"
+                th:text="${isFinalExempt ? '(Tối thiểu kỳ cuối: ' + minCredits + ' TC, Tối đa: ' + policy.maxCreditsPerTerm() + ' TC)' : '(Tối thiểu: ' + minCredits + ' TC, Tối đa: ' + policy.maxCreditsPerTerm() + ' TC)'}">
+            (Tối thiểu: 16 TC, Tối đa: 25 TC)
           </span>
         </div>
       </div>
       <div>
-        <span th:if="${totalCredits >= policy.minCreditsPerTerm() and totalCredits <= policy.maxCreditsPerTerm()}"
+        <span th:if="${totalCredits >= minCredits and totalCredits <= policy.maxCreditsPerTerm()}"
               class="badge bg-success bg-opacity-10 text-success px-3 py-2 fs-6">
-          <i class="bi bi-check-circle me-1"></i> Đủ điều kiện số tín chỉ quy định
+          <i class="bi bi-check-circle me-1"></i>
+          <span th:text="${isFinalExempt ? 'Đủ điều kiện số tín chỉ (miễn định mức ' + policy.minCreditsPerTerm() + ' TC cho kỳ cuối)' : 'Đủ điều kiện số tín chỉ quy định'}">
+            Đủ điều kiện số tín chỉ quy định
+          </span>
         </span>
-        <span th:if="${totalCredits < policy.minCreditsPerTerm()}"
+        <span th:if="${totalCredits < minCredits}"
               class="badge bg-warning bg-opacity-10 text-warning px-3 py-2 fs-6">
-          <i class="bi bi-exclamation-triangle me-1"></i> Chưa đủ số tín chỉ tối thiểu (cần thêm ít nhất <span th:text="${policy.minCreditsPerTerm() - totalCredits}">0</span> TC)
+          <i class="bi bi-exclamation-triangle me-1"></i> Chưa đủ số tín chỉ tối thiểu (cần thêm ít nhất <span th:text="${minCredits - totalCredits}">0</span> TC)
         </span>
         <span th:if="${totalCredits > policy.maxCreditsPerTerm()}"
               class="badge bg-danger bg-opacity-10 text-danger px-3 py-2 fs-6">

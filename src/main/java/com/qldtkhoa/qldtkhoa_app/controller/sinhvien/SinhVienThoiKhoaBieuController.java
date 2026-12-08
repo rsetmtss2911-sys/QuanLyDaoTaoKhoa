@@ -1,10 +1,12 @@
 package com.qldtkhoa.qldtkhoa_app.controller.sinhvien;
 
 import com.qldtkhoa.qldtkhoa_app.dto.HocKyOptionRow;
+import com.qldtkhoa.qldtkhoa_app.dto.SinhVienDetailView;
 import com.qldtkhoa.qldtkhoa_app.dto.TimetableSlot;
 import com.qldtkhoa.qldtkhoa_app.security.AppUserPrincipal;
 import com.qldtkhoa.qldtkhoa_app.service.HocKyService;
 import com.qldtkhoa.qldtkhoa_app.service.LichGiangDayService;
+import com.qldtkhoa.qldtkhoa_app.service.SinhVienService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -22,20 +24,31 @@ public class SinhVienThoiKhoaBieuController {
 
     private final LichGiangDayService lichGiangDayService;
     private final HocKyService hocKyService;
+    private final SinhVienService sinhVienService;
 
-    public SinhVienThoiKhoaBieuController(LichGiangDayService lichGiangDayService, HocKyService hocKyService) {
+    public SinhVienThoiKhoaBieuController(LichGiangDayService lichGiangDayService,
+                                          HocKyService hocKyService,
+                                          SinhVienService sinhVienService) {
         this.lichGiangDayService = lichGiangDayService;
         this.hocKyService = hocKyService;
+        this.sinhVienService = sinhVienService;
     }
 
     @GetMapping
     public String viewTimetable(@RequestParam(required = false) String maHK,
                                 @AuthenticationPrincipal AppUserPrincipal principal,
                                 Model model) {
-        List<HocKyOptionRow> hocKys = hocKyService.findAllOptions();
-        if ((maHK == null || maHK.isBlank()) && !hocKys.isEmpty()) {
+        SinhVienDetailView sv = sinhVienService.getDetailView(principal.getMaSV());
+        Integer namBatDau = sv != null ? sv.namBatDau() : null;
+        List<HocKyOptionRow> hocKys = hocKyService.findRecentTimetableTermOptionsForStudent(namBatDau);
+        final String requestedHk = maHK;
+        boolean termAllowed = requestedHk != null && !requestedHk.isBlank()
+                && hocKys.stream().anyMatch(h -> h.maHK().equals(requestedHk));
+        if (!termAllowed && !hocKys.isEmpty()) {
             HocKyOptionRow current = hocKyService.getCurrentTermOption();
-            maHK = current != null ? current.maHK() : hocKys.get(0).maHK();
+            maHK = (current != null && hocKys.stream().anyMatch(h -> h.maHK().equals(current.maHK())))
+                    ? current.maHK()
+                    : hocKys.get(0).maHK();
         }
 
         List<TimetableSlot> slots = lichGiangDayService.getStudentTimetable(principal.getMaSV(), maHK);

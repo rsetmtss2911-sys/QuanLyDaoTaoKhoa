@@ -14,6 +14,8 @@ import com.qldtkhoa.qldtkhoa_app.util.FlashMessage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -42,10 +44,15 @@ public class AdminXepLichController {
                         @RequestParam(required = false) String phongHoc,
                         @RequestParam(required = false) String maGV,
                         Model model) {
-        List<HocKyOptionRow> hocKys = hocKyService.findAllOptions();
-        if ((maHK == null || maHK.isBlank()) && !hocKys.isEmpty()) {
+        List<HocKyOptionRow> hocKys = hocKyService.findRecentTimetableTermOptions(true);
+        final String requestedHk = maHK;
+        boolean termAllowed = requestedHk != null && !requestedHk.isBlank()
+                && hocKys.stream().anyMatch(h -> h.maHK().equals(requestedHk));
+        if (!termAllowed && !hocKys.isEmpty()) {
             HocKyOptionRow current = hocKyService.getCurrentTermOption();
-            maHK = current != null ? current.maHK() : hocKys.get(0).maHK();
+            maHK = (current != null && hocKys.stream().anyMatch(h -> h.maHK().equals(current.maHK())))
+                    ? current.maHK()
+                    : hocKys.get(0).maHK();
         }
 
         List<String> distinctRooms = lichGiangDayService.getDistinctRooms(maHK);
@@ -98,9 +105,27 @@ public class AdminXepLichController {
         model.addAttribute("totalPeriods", totalPeriods);
         model.addAttribute("activeSections", activeSections);
         model.addAttribute("unscheduledSections", unscheduledSections);
+        model.addAttribute("purgeableOldScheduleCount", lichGiangDayService.countPurgeableOldSchedules());
         model.addAttribute("scheduleForm", scheduleForm);
 
         return "admin/xep-lich/index";
+    }
+
+    @PostMapping("/purge-old")
+    public String purgeOldSchedules(@RequestParam(required = false) String currentHk,
+                                    @RequestParam(required = false) String viewMode,
+                                    @RequestParam(required = false) String currentPhong,
+                                    @RequestParam(required = false) String currentGv,
+                                    @AuthenticationPrincipal UserDetails principal,
+                                    RedirectAttributes redirect) {
+        String actor = principal != null ? principal.getUsername() : "SYSTEM";
+        int deleted = lichGiangDayService.purgeOldSchedules(actor);
+        if (deleted > 0) {
+            redirect.addFlashAttribute("flash", FlashMessage.success("lophp.schedule.purgedOld", deleted));
+        } else {
+            redirect.addFlashAttribute("flash", FlashMessage.info("lophp.schedule.purgeNone"));
+        }
+        return buildRedirect(redirect, currentHk, viewMode, currentPhong, currentGv);
     }
 
     @PostMapping("/save")

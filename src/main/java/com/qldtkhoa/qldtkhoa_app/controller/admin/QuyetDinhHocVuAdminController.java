@@ -1,11 +1,13 @@
 package com.qldtkhoa.qldtkhoa_app.controller.admin;
 
+import com.qldtkhoa.qldtkhoa_app.dto.GraduationBatchForm;
 import com.qldtkhoa.qldtkhoa_app.dto.QuyetDinhForm;
 import com.qldtkhoa.qldtkhoa_app.dto.SinhVienPreviewDto;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.LoaiQuyetDinh;
 import com.qldtkhoa.qldtkhoa_app.exception.BusinessRuleException;
 import com.qldtkhoa.qldtkhoa_app.exception.DuplicateResourceException;
 import com.qldtkhoa.qldtkhoa_app.exception.ResourceNotFoundException;
+import com.qldtkhoa.qldtkhoa_app.service.GraduationEligibilityService;
 import com.qldtkhoa.qldtkhoa_app.service.QuyetDinhHocVuService;
 import com.qldtkhoa.qldtkhoa_app.service.QuyetDinhSyncService;
 import com.qldtkhoa.qldtkhoa_app.util.FlashMessage;
@@ -34,11 +36,17 @@ public class QuyetDinhHocVuAdminController {
 
     private final QuyetDinhHocVuService quyetDinhHocVuService;
     private final QuyetDinhSyncService quyetDinhSyncService;
+    private final GraduationEligibilityService graduationEligibilityService;
     private final Clock clock;
 
     @InitBinder("form")
     public void initFormBinder(WebDataBinder binder) {
         binder.setAllowedFields("maQuyetDinh", "maSV", "loaiQuyetDinh", "ngayHieuLuc", "lyDo");
+    }
+
+    @InitBinder("batchForm")
+    public void initBatchFormBinder(WebDataBinder binder) {
+        binder.setAllowedFields("soQuyetDinhPrefix", "ngayHieuLuc", "lyDo", "maSVs");
     }
 
     @GetMapping
@@ -49,6 +57,7 @@ public class QuyetDinhHocVuAdminController {
         model.addAttribute("page", quyetDinhHocVuService.search(q, maSV, SortWhitelist.of(pageable, "maQuyetDinh", "ngayHieuLuc")));
         model.addAttribute("q", q);
         model.addAttribute("maSV", maSV);
+        model.addAttribute("eligibleGraduationCount", graduationEligibilityService.countEligibleStudents());
         return "admin/quyet-dinh/list";
     }
 
@@ -99,6 +108,37 @@ public class QuyetDinhHocVuAdminController {
         int count = quyetDinhSyncService.syncDueDecisions();
         redirect.addFlashAttribute("flash", FlashMessage.success("decision.sync.success", count));
         return "redirect:/admin/quyet-dinh";
+    }
+
+    @GetMapping("/xet-tot-nghiep")
+    public String graduationQueue(Model model) {
+        LocalDate today = clock != null ? LocalDate.now(clock) : LocalDate.now();
+        GraduationBatchForm batchForm = new GraduationBatchForm();
+        batchForm.setSoQuyetDinhPrefix("QD_TN_" + today.getYear());
+        batchForm.setNgayHieuLuc(today);
+        batchForm.setLyDo("Công nhận tốt nghiệp đại học hệ chính quy");
+
+        model.addAttribute("candidates", graduationEligibilityService.findEligibleStudents());
+        model.addAttribute("batchForm", batchForm);
+        return "admin/quyet-dinh/xet-tot-nghiep";
+    }
+
+    @PostMapping("/xet-tot-nghiep")
+    public String issueBatchGraduation(@Valid @ModelAttribute("batchForm") GraduationBatchForm batchForm,
+                                       BindingResult result,
+                                       RedirectAttributes redirect) {
+        if (result.hasErrors()) {
+            redirect.addFlashAttribute("flash", FlashMessage.danger("decision.graduation.emptySelection"));
+            return "redirect:/admin/quyet-dinh/xet-tot-nghiep";
+        }
+        try {
+            int count = quyetDinhHocVuService.issueBatchGraduation(batchForm);
+            redirect.addFlashAttribute("flash", FlashMessage.success("decision.graduation.batchIssued", count));
+            return "redirect:/admin/quyet-dinh";
+        } catch (BusinessRuleException | DuplicateResourceException ex) {
+            redirect.addFlashAttribute("flash", FlashMessage.danger(ex.getMessageKey(), ex.getArgs()));
+            return "redirect:/admin/quyet-dinh/xet-tot-nghiep";
+        }
     }
 
     @GetMapping("/preview-student")

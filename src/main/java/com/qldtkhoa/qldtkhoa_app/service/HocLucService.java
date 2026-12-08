@@ -33,7 +33,7 @@ public class HocLucService {
 
     public BangDiemSinhVienResponse evaluateStudent(String maSV) {
         List<BangDiemSinhVienView> views = bangDiemViewRepository
-                .findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc(maSV);
+                .findById_MaSVOrderByNamHocAscMaHKAscTenMonAsc(maSV);
         return evaluateTranscript(views);
     }
 
@@ -67,6 +67,7 @@ public class HocLucService {
     private EvaluationResult compute(List<BangDiemSinhVienView> rawViews) {
         List<BangDiemSinhVienView> activeViews = (rawViews == null ? List.<BangDiemSinhVienView>of() : rawViews).stream()
                 .filter(v -> v.getTrangThaiLop() != TrangThaiLop.DA_HUY)
+                .sorted(this::compareChronologicalWithCourse)
                 .toList();
 
         Map<String, List<BangDiemSinhVienView>> byTerm = activeViews.stream()
@@ -235,9 +236,44 @@ public class HocLucService {
         if (yearCmp != 0) {
             return yearCmp;
         }
+        int termOrderCmp = Integer.compare(extractTermNumber(a.getMaHK()), extractTermNumber(b.getMaHK()));
+        if (termOrderCmp != 0) {
+            return termOrderCmp;
+        }
         String hkA = a.getMaHK() != null ? a.getMaHK() : "";
         String hkB = b.getMaHK() != null ? b.getMaHK() : "";
         return hkA.compareTo(hkB);
+    }
+
+    private int compareChronologicalWithCourse(BangDiemSinhVienView a, BangDiemSinhVienView b) {
+        int termCmp = compareChronological(a, b);
+        if (termCmp != 0) {
+            return termCmp;
+        }
+        String tenA = a.getTenMon() != null ? a.getTenMon() : "";
+        String tenB = b.getTenMon() != null ? b.getTenMon() : "";
+        return tenA.compareToIgnoreCase(tenB);
+    }
+
+    private int extractTermNumber(String maHK) {
+        if (maHK == null || maHK.isBlank()) {
+            return Integer.MAX_VALUE;
+        }
+        String upper = maHK.trim().toUpperCase(Locale.ROOT);
+        if (upper.startsWith("HK")) {
+            int i = 2;
+            while (i < upper.length() && Character.isDigit(upper.charAt(i))) {
+                i++;
+            }
+            if (i > 2) {
+                try {
+                    return Integer.parseInt(upper.substring(2, i));
+                } catch (NumberFormatException ignored) {
+                    return Integer.MAX_VALUE;
+                }
+            }
+        }
+        return Integer.MAX_VALUE;
     }
 
     private Double effectiveTotal(BangDiemSinhVienView v) {
