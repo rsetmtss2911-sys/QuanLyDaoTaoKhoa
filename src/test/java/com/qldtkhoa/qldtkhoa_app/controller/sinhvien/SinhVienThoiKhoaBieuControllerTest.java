@@ -2,10 +2,14 @@ package com.qldtkhoa.qldtkhoa_app.controller.sinhvien;
 
 import com.qldtkhoa.qldtkhoa_app.dto.HocKyOptionRow;
 import com.qldtkhoa.qldtkhoa_app.dto.RegisteredCourseTimetableRow;
+import com.qldtkhoa.qldtkhoa_app.dto.SinhVienDetailView;
 import com.qldtkhoa.qldtkhoa_app.dto.TimetableSlot;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.GioiTinh;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiSinhVien;
 import com.qldtkhoa.qldtkhoa_app.security.AppUserPrincipal;
 import com.qldtkhoa.qldtkhoa_app.service.HocKyService;
 import com.qldtkhoa.qldtkhoa_app.service.LichGiangDayService;
+import com.qldtkhoa.qldtkhoa_app.service.SinhVienService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,8 +34,19 @@ class SinhVienThoiKhoaBieuControllerTest {
     @Mock
     private HocKyService hocKyService;
 
+    @Mock
+    private SinhVienService sinhVienService;
+
     @InjectMocks
     private SinhVienThoiKhoaBieuController controller;
+
+    private SinhVienDetailView sampleStudent() {
+        return new SinhVienDetailView(
+                "SV001", "Nguyễn Văn A", GioiTinh.NAM, LocalDate.of(2005, 1, 1),
+                TrangThaiSinhVien.DANG_HOC, "CNTT2023A", "CNTT", "K68", 2023,
+                "GV01", "TS. A", "sv001@student.edu.vn", true
+        );
+    }
 
     @Test
     @DisplayName("viewTimetable should aggregate multi-course multi-lecturer timetable slots and return view")
@@ -38,8 +54,9 @@ class SinhVienThoiKhoaBieuControllerTest {
         AppUserPrincipal principal = mock(AppUserPrincipal.class);
         when(principal.getMaSV()).thenReturn("SV001");
 
+        when(sinhVienService.getDetailView("SV001")).thenReturn(sampleStudent());
         HocKyOptionRow currentHk = new HocKyOptionRow("HK1_2025", "Học kỳ 1", 2025);
-        when(hocKyService.findAllOptions()).thenReturn(List.of(currentHk));
+        when(hocKyService.findRecentTimetableTermOptionsForStudent(2023)).thenReturn(List.of(currentHk));
         when(hocKyService.getCurrentTermOption()).thenReturn(currentHk);
 
         TimetableSlot slot1 = new TimetableSlot(2, 1, 3, "Lập trình hướng đối tượng", "INT2204_1", "P301-G2",
@@ -81,8 +98,9 @@ class SinhVienThoiKhoaBieuControllerTest {
         AppUserPrincipal principal = mock(AppUserPrincipal.class);
         when(principal.getMaSV()).thenReturn("SV001");
 
+        when(sinhVienService.getDetailView("SV001")).thenReturn(sampleStudent());
         HocKyOptionRow hk = new HocKyOptionRow("HK2_2024", "Học kỳ 2", 2024);
-        when(hocKyService.findAllOptions()).thenReturn(List.of(hk));
+        when(hocKyService.findRecentTimetableTermOptionsForStudent(2023)).thenReturn(List.of(hk));
 
         when(lichGiangDayService.getStudentTimetable("SV001", "HK2_2024")).thenReturn(List.of());
         when(lichGiangDayService.getRegisteredCoursesSummary("SV001", "HK2_2024")).thenReturn(List.of());

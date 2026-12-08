@@ -14,10 +14,25 @@ public record SinhVienPreviewDto(
         String trangThai,
         String trangThaiLabel,
         LocalDate latestDecisionDate,
-        List<OptionDto> allowedTypes
+        List<OptionDto> allowedTypes,
+        Boolean graduationEligible,
+        List<String> graduationReasons
 ) {
+    public SinhVienPreviewDto(
+            boolean found,
+            String maSV,
+            String hoTen,
+            String maLopHC,
+            String trangThai,
+            String trangThaiLabel,
+            LocalDate latestDecisionDate,
+            List<OptionDto> allowedTypes
+    ) {
+        this(found, maSV, hoTen, maLopHC, trangThai, trangThaiLabel, latestDecisionDate, allowedTypes, null, List.of());
+    }
+
     public static SinhVienPreviewDto notFound(String maSV) {
-        return new SinhVienPreviewDto(false, maSV, null, null, null, null, null, List.of());
+        return new SinhVienPreviewDto(false, maSV, null, null, null, null, null, List.of(), null, List.of());
     }
 
     public record OptionDto(String code, String label) {

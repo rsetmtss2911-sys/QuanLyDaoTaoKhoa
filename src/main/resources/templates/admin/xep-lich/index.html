@@ -21,7 +21,19 @@
       <h1 class="qd-h1 mb-0">Xếp lịch giảng dạy & Thời khóa biểu</h1>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      <form th:if="${purgeableOldScheduleCount != null and purgeableOldScheduleCount > 0}"
+            method="post" th:action="@{/admin/xep-lich/purge-old}" class="d-inline"
+            data-confirm="Xóa các lịch giảng dạy quá khứ (> 2 kỳ)? Lớp học phần và bảng điểm quá khứ vẫn được giữ nguyên 100%.">
+        <input type="hidden" name="currentHk" th:value="${currentHk}"/>
+        <input type="hidden" name="viewMode" th:value="${viewMode}"/>
+        <input type="hidden" name="currentPhong" th:value="${phongHoc}"/>
+        <input type="hidden" name="currentGv" th:value="${maGV}"/>
+        <button type="submit" class="btn btn-outline-warning" data-submit-once>
+          <i class="bi bi-eraser me-1"></i> Dọn lịch cũ (&gt; 2 kỳ)
+          <span class="badge bg-warning text-dark ms-1" th:text="${purgeableOldScheduleCount}">0</span>
+        </button>
+      </form>
       <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addScheduleModal">
         <i class="bi bi-calendar-plus me-1"></i> Xếp lịch học phần
       </button>
@@ -102,15 +114,29 @@
         </p>
       </div>
 
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="badge bg-light text-dark border">
           <span class="d-inline-block rounded-circle bg-success me-1 qd-dot-8"></span>
           Click ô trống = Xếp lịch
         </span>
+        <span class="badge bg-light text-dark border">
+          <span class="d-inline-block rounded-circle bg-secondary me-1 qd-dot-8"></span>
+          Ô đã có lịch = Không thể xếp đè
+        </span>
       </div>
     </div>
 
-    <div class="qd-panel-body p-3">
+    <div class="qd-panel-body p-3" id="xepLichBoard"
+         th:attr="data-view-mode=${viewMode},data-current-room=${phongHoc},data-current-gv=${maGV}">
+      <div id="scheduleConflictAlert"
+           class="alert alert-warning d-none align-items-center justify-content-between gap-2 mb-3"
+           role="alert">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+          <span id="scheduleConflictMessage">Khung giờ này đã có lịch giảng dạy.</span>
+        </div>
+        <button type="button" class="btn-close flex-shrink-0" id="scheduleConflictClose" aria-label="Đóng cảnh báo"></button>
+      </div>
       <div th:replace="~{fragments/timetable-grid :: adminGrid(${slots})}"></div>
     </div>
   </div>

@@ -69,8 +69,12 @@
                     </div>
                     <div class="text-end">
                       <div class="small text-muted">Trạng thái hiện hành / dự kiến</div>
-                      <span id="pvTrangThai" class="badge bg-info text-dark">—</span>
+                      <span id="pvTrangThai" class="qd-status qd-status--info">—</span>
                     </div>
+                  </div>
+                  <div id="pvGraduationBox" class="mt-2 pt-2 border-top small d-none">
+                    <div id="pvGraduationBadge" class="fw-semibold">—</div>
+                    <ul id="pvGraduationReasons" class="mb-0 ps-3 text-danger d-none"></ul>
                   </div>
                 </div>
                 <div id="studentPreviewError" class="alert alert-warning py-2 px-3 small mb-0 d-none" role="status">
@@ -78,6 +82,9 @@
                 </div>
                 <div id="studentTerminalAlert" class="alert alert-danger py-2 px-3 small mb-0 d-none" role="alert">
                   <i class="bi bi-slash-circle me-1"></i> Sinh viên đang ở trạng thái kết thúc, không thể ban hành thêm quyết định học vụ.
+                </div>
+                <div id="graduationBlockedAlert" class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none" role="alert">
+                  <i class="bi bi-x-octagon-fill me-1"></i> Sinh viên chưa đủ 4 điều kiện xét Tốt nghiệp, không thể ban hành quyết định Tốt nghiệp.
                 </div>
               </div>
 

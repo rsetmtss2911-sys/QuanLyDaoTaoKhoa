@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main}, ~{::#pageScripts})}">
+<head>
+  <title>Xét điều kiện Tốt nghiệp · QLĐT Khoa</title>
+</head>
+<body>
+<main id="main" class="qd-main" tabindex="-1">
+  <div th:replace="~{fragments/flash :: flash}"></div>
+
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+    <div>
+      <nav aria-label="Đường dẫn">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a th:href="@{/}">Trang chủ</a></li>
+          <li class="breadcrumb-item"><a th:href="@{/admin/quyet-dinh}">Quyết định học vụ</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Xét tốt nghiệp</li>
+        </ol>
+      </nav>
+      <h1 class="qd-h1 mb-0">Danh sách Sinh viên Đủ điều kiện Xét tốt nghiệp</h1>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" th:href="@{/admin/quyet-dinh}">
+        <i class="bi bi-arrow-left me-1"></i> Sổ quyết định
+      </a>
+    </div>
+  </div>
+
+  <!-- Banner giải thích 4 tiêu chí xét tốt nghiệp -->
+  <div class="alert alert-info border shadow-sm mb-4" role="status">
+    <div class="fw-semibold mb-1">
+      <i class="bi bi-mortarboard-fill me-1"></i> Hệ thống tự động đối soát 4 tiêu chí tốt nghiệp theo quy chế:
+    </div>
+    <div class="small mb-0">
+      1) Trạng thái đang là <strong>Đang học</strong> (chưa có QĐ tốt nghiệp trước đó) ·
+      2) Hoàn thành <strong>100% học phần bắt buộc</strong> &amp; đủ <strong>định mức tín chỉ tự chọn</strong> theo CTĐT ·
+      3) Đạt học phần <strong>Đồ án tốt nghiệp (DATN)</strong> ·
+      4) <strong>CPA tích lũy &ge; 2.00</strong> (thang 4).
+    </div>
+  </div>
+
+  <div th:if="${candidates.isEmpty()}" class="qd-panel p-5 text-center text-muted">
+    <i class="bi bi-clipboard-check fs-2 d-block mb-2 text-secondary"></i>
+    <div class="fw-semibold text-dark mb-1">Hiện chưa có sinh viên nào đủ đồng thời cả 4 điều kiện xét tốt nghiệp</div>
+    <p class="small mb-0">Khi sinh viên hoàn thành đủ tín chỉ CTĐT, đạt Đồ án tốt nghiệp và đạt CPA &ge; 2.00, hồ sơ sẽ tự động xuất hiện tại đây.</p>
+  </div>
+
+  <form th:unless="${candidates.isEmpty()}"
+        id="batchGraduationForm"
+        method="post"
+        th:action="@{/admin/quyet-dinh/xet-tot-nghiep}"
+        th:object="${batchForm}">
+
+    <div class="qd-panel mb-4">
+      <div class="qd-panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="qd-panel-title mb-0">
+          Ứng viên đủ điều kiện (<span th:text="${candidates.size()}">0</span> sinh viên)
+        </h2>
+        <span id="gradSelectedBadge" class="badge bg-primary bg-opacity-10 text-primary fw-semibold">
+          Đã chọn: 0 sinh viên
+        </span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table qd-table mb-0 align-middle">
+          <caption class="visually-hidden">Danh sách sinh viên đủ điều kiện xét tốt nghiệp</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="text-center qd-col-50">
+                <input type="checkbox" id="chkAllGraduation" class="form-check-input" aria-label="Chọn tất cả sinh viên">
+              </th>
+              <th scope="col" class="qd-col-120">MSSV</th>
+              <th scope="col">Họ và tên</th>
+              <th scope="col" class="qd-col-130">Lớp HC</th>
+              <th scope="col" class="qd-col-90 text-center">Khóa</th>
+              <th scope="col" class="qd-col-130 text-center">Tín chỉ CTĐT</th>
+              <th scope="col" class="qd-col-110 text-center">Điểm DATN</th>
+              <th scope="col" class="qd-col-100 text-center">CPA (Hệ 4)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="sv : ${candidates}">
+              <td class="text-center">
+                <input type="checkbox" class="form-check-input grad-student-chk"
+                       name="maSVs" th:value="${sv.maSV}"
+                       th:aria-label="${'Chọn sinh viên ' + sv.maSV}">
+              </td>
+              <td>
+                <a class="font-monospace fw-bold text-primary text-decoration-none"
+                   th:href="@{/admin/sinh-vien/{id}(id=${sv.maSV})}"
+                   th:text="${sv.maSV}">SV63_01</a>
+              </td>
+              <td class="fw-semibold text-dark" th:text="${sv.hoTen}">Nguyễn Văn A</td>
+              <td>
+                <span class="badge bg-light text-dark border" th:text="${sv.maLopHC}">K63_CNTT</span>
+              </td>
+              <td class="text-center" th:text="${sv.maKhoaHoc}">K63</td>
+              <td class="text-center fw-semibold text-success"
+                  th:text="${sv.completedCredits + ' / ' + sv.requiredCredits + ' TC'}">135 / 135 TC</td>
+              <td class="text-center fw-bold text-primary"
+                  th:text="${sv.capstoneScore != null ? #numbers.formatDecimal(sv.capstoneScore, 1, 1) : 'Đạt'}">9.0</td>
+              <td class="text-center fw-bold text-success"
+                  th:text="${sv.cpa4 != null ? #numbers.formatDecimal(sv.cpa4, 1, 2) : '—'}">3.45</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Thông số ban hành quyết định hàng loạt -->
+    <div class="qd-panel">
+      <div class="qd-panel-header">
+        <h2 class="qd-panel-title mb-0">Thông tin ban hành Quyết định Tốt nghiệp hàng loạt</h2>
+      </div>
+      <div class="qd-panel-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="soQuyetDinhPrefix" class="form-label qd-required">Tiền tố Số quyết định</label>
+            <input type="text" id="soQuyetDinhPrefix" th:field="*{soQuyetDinhPrefix}"
+                   class="form-control font-monospace" maxlength="35" required
+                   placeholder="VD: QD_TN_2026">
+            <div class="form-text small">Hệ thống tự gắn số thứ tự: QD_TN_2026_001, _002...</div>
+          </div>
+
+          <div class="col-md-4">
+            <label for="ngayHieuLuc" class="form-label qd-required">Ngày hiệu lực</label>
+            <input type="date" id="ngayHieuLuc" th:field="*{ngayHieuLuc}"
+                   class="form-control" required>
+          </div>
+
+          <div class="col-md-4">
+            <label for="lyDoBatch" class="form-label qd-required">Căn cứ / Lý do ban hành</label>
+            <input type="text" id="lyDoBatch" th:field="*{lyDo}"
+                   class="form-control" maxlength="255" required>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+          <a th:href="@{/admin/quyet-dinh}" class="btn btn-outline-secondary">Quay lại</a>
+          <button type="submit" id="btnSubmitBatchGrad" class="btn btn-success px-4" disabled
+                  data-submit-once>
+            <i class="bi bi-award-fill me-1"></i> Ban hành quyết định tốt nghiệp
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</main>
+<th:block id="pageScripts">
+  <script th:src="@{/js/xet-tot-nghiep.js}"></script>
+</th:block>
+</body>
+</html>

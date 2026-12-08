@@ -20,6 +20,11 @@
       <h1 class="qd-h1 mb-0">Sổ Quyết định & Thay đổi Trạng thái Học vụ</h1>
     </div>
     <div sec:authorize="hasAnyRole('ADMIN','PHONG_DAO_TAO')" class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-success" th:href="@{/admin/quyet-dinh/xet-tot-nghiep}">
+        <i class="bi bi-mortarboard-fill me-1"></i> Xét tốt nghiệp
+        <span th:if="${eligibleGraduationCount != null and eligibleGraduationCount > 0}"
+              class="badge bg-success ms-1" th:text="${eligibleGraduationCount}">0</span>
+      </a>
       <form method="post" th:action="@{/admin/quyet-dinh/sync-due}">
         <button class="btn btn-outline-primary" type="submit" data-submit-once>
           <i class="bi bi-arrow-repeat me-1"></i> Đồng bộ QĐ đến hạn

@@ -69,10 +69,24 @@
     });
   });
 
-  // 3. Tự động submit form khi đổi bộ lọc: [data-auto-submit]
+  function syncSelectTooltip(selectEl) {
+    if (!selectEl || selectEl.tagName !== 'SELECT') return;
+    var selectedOpt = selectEl.selectedIndex >= 0 ? selectEl.options[selectEl.selectedIndex] : null;
+    var label = selectedOpt ? selectedOpt.textContent.trim() : '';
+    if (label) {
+      selectEl.setAttribute('title', label);
+    } else {
+      selectEl.removeAttribute('title');
+    }
+  }
+
+  // 3. Tự động submit form khi đổi bộ lọc: [data-auto-submit] & cập nhật tooltip dropdown
   document.addEventListener('change', function (event) {
     var target = event.target;
     if (!target) return;
+    if (target.classList && target.classList.contains('form-select')) {
+      syncSelectTooltip(target);
+    }
     if (target.hasAttribute('data-auto-submit') && target.form) {
       target.form.submit();
       return;
@@ -150,6 +164,8 @@
         bar.style.width = clamped + '%';
       }
     });
+
+    document.querySelectorAll('select.form-select').forEach(syncSelectTooltip);
 
     var autoModalHost = document.querySelector('[data-auto-open-modal]');
     if (autoModalHost && window.bootstrap) {

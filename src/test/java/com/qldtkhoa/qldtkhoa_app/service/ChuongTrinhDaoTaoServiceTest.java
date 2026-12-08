@@ -1,10 +1,13 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
+import com.qldtkhoa.qldtkhoa_app.dto.CTDTBatchUpdateForm;
 import com.qldtkhoa.qldtkhoa_app.dto.TienDoHocTapView;
 import com.qldtkhoa.qldtkhoa_app.entity.ChuongTrinhDaoTao;
+import com.qldtkhoa.qldtkhoa_app.entity.id.ChuongTrinhDaoTaoId;
 import com.qldtkhoa.qldtkhoa_app.entity.DangKyHocPhan;
 import com.qldtkhoa.qldtkhoa_app.entity.DinhMucCTDT;
+import com.qldtkhoa.qldtkhoa_app.entity.HocKyNamHoc;
 import com.qldtkhoa.qldtkhoa_app.entity.KhoaNhapHoc;
 import com.qldtkhoa.qldtkhoa_app.entity.LopHanhChinh;
 import com.qldtkhoa.qldtkhoa_app.entity.LopHocPhan;
@@ -32,6 +35,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -259,5 +263,185 @@ class ChuongTrinhDaoTaoServiceTest {
         when(c.getLoaiHocPhan()).thenReturn(loai);
         when(c.getHocKyChuan()).thenReturn(hk);
         return c;
+    }
+
+    @Test
+    @DisplayName("updateCoursesBatch: Cập nhật hàng loạt nhiều môn CTĐT thay đổi và bỏ qua request rỗng")
+    void updateCoursesBatch_updatesChangedRowsAndIgnoresEmpty() {
+        assertThat(chuongTrinhDaoTaoService.updateCoursesBatch(new CTDTBatchUpdateForm())).isZero();
+
+        NganhHoc nganh = new NganhHoc("IT", "CNTT", null);
+        KhoaNhapHoc khoa = new KhoaNhapHoc("K65", 2024);
+        MonHoc m1 = new MonHoc("M1", "Môn 1", 3, 2, 1, 0.2, 0.3, 0.5, true, null);
+        MonHoc m2 = new MonHoc("M2", "Môn 2", 3, 2, 1, 0.2, 0.3, 0.5, true, null);
+
+        ChuongTrinhDaoTao c1 = new ChuongTrinhDaoTao(nganh, khoa, m1, KhoiKienThuc.DAI_CUONG, LoaiHocPhan.BAT_BUOC, 1);
+        ChuongTrinhDaoTao c2 = new ChuongTrinhDaoTao(nganh, khoa, m2, KhoiKienThuc.CO_SO_NGANH, LoaiHocPhan.TU_CHON, 3);
+
+        when(chuongTrinhDaoTaoRepository.findById(new ChuongTrinhDaoTaoId("IT", "K65", "M1"))).thenReturn(Optional.of(c1));
+        when(chuongTrinhDaoTaoRepository.findById(new ChuongTrinhDaoTaoId("IT", "K65", "M2"))).thenReturn(Optional.of(c2));
+
+        CTDTBatchUpdateForm batch = new CTDTBatchUpdateForm();
+        batch.setMaNganh("IT");
+        batch.setMaKhoaHoc("K65");
+
+        CTDTBatchUpdateForm.CTDTBatchItem item1 = new CTDTBatchUpdateForm.CTDTBatchItem();
+        item1.setMaMon("M1");
+        item1.setHocKyChuan(2);
+        item1.setLoaiHocPhan(LoaiHocPhan.BAT_BUOC);
+        item1.setKhoiKienThuc(KhoiKienThuc.DAI_CUONG);
+
+        CTDTBatchUpdateForm.CTDTBatchItem item2 = new CTDTBatchUpdateForm.CTDTBatchItem();
+        item2.setMaMon("M2");
+        item2.setHocKyChuan(3);
+        item2.setLoaiHocPhan(LoaiHocPhan.TU_CHON);
+        item2.setKhoiKienThuc(KhoiKienThuc.CO_SO_NGANH); // Unchanged!
+
+        batch.setItems(List.of(item1, item2));
+
+        int updated = chuongTrinhDaoTaoService.updateCoursesBatch(batch);
+
+        assertThat(updated).isEqualTo(1);
+        assertThat(c1.getHocKyChuan()).isEqualTo(2);
+        verify(chuongTrinhDaoTaoRepository).saveAllAndFlush(List.of(c1));
+    }
+
+    @Test
+    @DisplayName("computeEffectiveMinCredits: Kỳ thường còn >= 16 TC trả về đúng định mức 16 TC")
+    void computeEffectiveMinCredits_normalTerm_returnsPolicyMin16() {
+        when(academicPolicy.minCreditsPerTerm()).thenReturn(16);
+        when(academicPolicy.passScore()).thenReturn(4.0);
+
+        NganhHoc nganh = new NganhHoc("IT", "CNTT", null);
+        KhoaNhapHoc khoa = new KhoaNhapHoc("K65", 2024);
+        mockStudentForCurriculum("SV65_01", nganh, khoa);
+
+        MonHoc m1 = new MonHoc("M1", "Môn 1", 50, 50, 0, 0.2, 0.3, 0.5, true, null);
+        MonHoc m2 = new MonHoc("M2", "Môn 2", 85, 85, 0, 0.2, 0.3, 0.5, true, null);
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K65"))
+                .thenReturn(List.of(
+                        new ChuongTrinhDaoTao(nganh, khoa, m1, KhoiKienThuc.DAI_CUONG, LoaiHocPhan.BAT_BUOC, 1),
+                        new ChuongTrinhDaoTao(nganh, khoa, m2, KhoiKienThuc.CHUYEN_NGANH, LoaiHocPhan.BAT_BUOC, 5)
+                ));
+        when(dinhMucCTDTRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHoc("IT", "K65"))
+                .thenReturn(List.of());
+
+        BangDiemSinhVienView passM1 = mockPassedGrade("M1");
+        when(bangDiemViewRepository.findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc("SV65_01"))
+                .thenReturn(List.of(passM1));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSV("SV65_01")).thenReturn(List.of());
+
+        int minCredits = chuongTrinhDaoTaoService.computeEffectiveMinCredits(
+                "SV65_01", "HK2_2026", LocalDate.of(2027, 2, 1));
+
+        assertThat(minCredits).isEqualTo(16);
+    }
+
+    @Test
+    @DisplayName("computeEffectiveMinCredits: Kỳ cuối HK8 còn 12 TC (đã trừ môn đang học kỳ HK7) trả về 12 TC")
+    void computeEffectiveMinCredits_finalTermWithPriorTermInProgress_returns12() {
+        when(academicPolicy.minCreditsPerTerm()).thenReturn(16);
+        when(academicPolicy.passScore()).thenReturn(4.0);
+
+        NganhHoc nganh = new NganhHoc("IT", "CNTT", null);
+        KhoaNhapHoc khoa = new KhoaNhapHoc("K64", 2023);
+        mockStudentForCurriculum("SV64_01", nganh, khoa);
+
+        MonHoc mPassed = new MonHoc("MPASS", "Khối HK1-6", 102, 102, 0, 0.2, 0.3, 0.5, true, null);
+        MonHoc mHk7 = new MonHoc("MHK7", "Khối HK7", 21, 21, 0, 0.2, 0.3, 0.5, true, null);
+        MonHoc datn = new MonHoc("DATN", "Đồ án tốt nghiệp", 10, 0, 10, 0.0, 0.0, 1.0, true, null);
+        MonHoc tttn = new MonHoc("TTTN", "Thực tập tốt nghiệp", 2, 0, 2, 0.0, 0.0, 1.0, true, null);
+
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K64"))
+                .thenReturn(List.of(
+                        new ChuongTrinhDaoTao(nganh, khoa, mPassed, KhoiKienThuc.CO_SO_NGANH, LoaiHocPhan.BAT_BUOC, 1),
+                        new ChuongTrinhDaoTao(nganh, khoa, mHk7, KhoiKienThuc.CHUYEN_NGANH, LoaiHocPhan.BAT_BUOC, 7),
+                        new ChuongTrinhDaoTao(nganh, khoa, datn, KhoiKienThuc.CHUYEN_NGANH, LoaiHocPhan.BAT_BUOC, 8),
+                        new ChuongTrinhDaoTao(nganh, khoa, tttn, KhoiKienThuc.CHUYEN_NGANH, LoaiHocPhan.BAT_BUOC, 8)
+                ));
+        when(dinhMucCTDTRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHoc("IT", "K64"))
+                .thenReturn(List.of());
+
+        BangDiemSinhVienView pass102 = mockPassedGrade("MPASS");
+        when(bangDiemViewRepository.findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc("SV64_01"))
+                .thenReturn(List.of(pass102));
+
+        // Đang học HK7 (HK1_2026) trước HK2_2026 (2027-02-01)
+        HocKyNamHoc hk12026 = new HocKyNamHoc("HK1_2026", "Học kỳ 1", 2026,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 15));
+        LopHocPhan lhpHk7 = mock(LopHocPhan.class);
+        when(lhpHk7.getTrangThaiLop()).thenReturn(TrangThaiLop.DA_CHOT_DANH_SACH);
+        when(lhpHk7.getHocKy()).thenReturn(hk12026);
+        when(lhpHk7.getMonHoc()).thenReturn(mHk7);
+
+        // Đã đăng ký DATN ở chính HK2_2026 (phải bị loại trừ để không tự trừ vào định mức tối thiểu)
+        HocKyNamHoc hk22026 = new HocKyNamHoc("HK2_2026", "Học kỳ 2", 2026,
+                LocalDate.of(2027, 2, 1), LocalDate.of(2027, 6, 20));
+        LopHocPhan lhpDatn = mock(LopHocPhan.class);
+        when(lhpDatn.getTrangThaiLop()).thenReturn(TrangThaiLop.CHO_MO);
+        when(lhpDatn.getHocKy()).thenReturn(hk22026);
+
+        DangKyHocPhan dkHk7 = mock(DangKyHocPhan.class);
+        when(dkHk7.getTrangThaiDangKy()).thenReturn(TrangThaiDangKy.HOP_LE);
+        when(dkHk7.getLopHocPhan()).thenReturn(lhpHk7);
+
+        DangKyHocPhan dkDatn = mock(DangKyHocPhan.class);
+        when(dkDatn.getTrangThaiDangKy()).thenReturn(TrangThaiDangKy.HOP_LE);
+        when(dkDatn.getLopHocPhan()).thenReturn(lhpDatn);
+
+        when(dangKyHocPhanRepository.findBySinhVien_MaSV("SV64_01")).thenReturn(List.of(dkHk7, dkDatn));
+
+        int minCredits = chuongTrinhDaoTaoService.computeEffectiveMinCredits(
+                "SV64_01", "HK2_2026", LocalDate.of(2027, 2, 1));
+
+        assertThat(minCredits).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("computeEffectiveMinCredits: Đã tích lũy đủ 100% CTĐT (135/135 TC) trả về 0 TC")
+    void computeEffectiveMinCredits_alreadyCompletedCurriculum_returns0() {
+        when(academicPolicy.minCreditsPerTerm()).thenReturn(16);
+        when(academicPolicy.passScore()).thenReturn(4.0);
+
+        NganhHoc nganh = new NganhHoc("IT", "CNTT", null);
+        KhoaNhapHoc khoa = new KhoaNhapHoc("K63", 2022);
+        mockStudentForCurriculum("SV63_01", nganh, khoa);
+
+        MonHoc mAll = new MonHoc("MALL", "Toàn khóa", 135, 100, 35, 0.2, 0.3, 0.5, true, null);
+        when(chuongTrinhDaoTaoRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHocOrderByHocKyChuanAscMonHoc_TenMonAsc("IT", "K63"))
+                .thenReturn(List.of(
+                        new ChuongTrinhDaoTao(nganh, khoa, mAll, KhoiKienThuc.CHUYEN_NGANH, LoaiHocPhan.BAT_BUOC, 8)
+                ));
+        when(dinhMucCTDTRepository.findByNganhHoc_MaNganhAndKhoaNhapHoc_MaKhoaHoc("IT", "K63"))
+                .thenReturn(List.of());
+
+        BangDiemSinhVienView passAll = mockPassedGrade("MALL");
+        when(bangDiemViewRepository.findById_MaSVOrderByNamHocDescMaHKAscTenMonAsc("SV63_01"))
+                .thenReturn(List.of(passAll));
+        when(dangKyHocPhanRepository.findBySinhVien_MaSV("SV63_01")).thenReturn(List.of());
+
+        int minCredits = chuongTrinhDaoTaoService.computeEffectiveMinCredits(
+                "SV63_01", "HK2_2026", LocalDate.of(2027, 2, 1));
+
+        assertThat(minCredits).isZero();
+    }
+
+    private SinhVien mockStudentForCurriculum(String maSV, NganhHoc nganh, KhoaNhapHoc khoa) {
+        SinhVien sv = mock(SinhVien.class);
+        LopHanhChinh lhc = mock(LopHanhChinh.class);
+        when(sv.getLopHanhChinh()).thenReturn(lhc);
+        when(lhc.getNganhHoc()).thenReturn(nganh);
+        when(lhc.getKhoaNhapHoc()).thenReturn(khoa);
+        when(sinhVienRepository.findByIdWithDetails(maSV)).thenReturn(Optional.of(sv));
+        return sv;
+    }
+
+    private BangDiemSinhVienView mockPassedGrade(String maMon) {
+        BangDiemSinhVienView g = mock(BangDiemSinhVienView.class);
+        when(g.getTrangThaiLop()).thenReturn(TrangThaiLop.DA_KHOA_DIEM);
+        when(g.getTrangThaiDangKy()).thenReturn(TrangThaiDangKy.HOP_LE);
+        when(g.getMaMon()).thenReturn(maMon);
+        when(g.getDiemTong()).thenReturn(8.0);
+        return g;
     }
 }

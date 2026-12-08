@@ -22,6 +22,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +44,7 @@ public class LopHocPhanService {
     private final KetQuaHocTapRepository ketQuaHocTapRepository;
     private final AcademicPolicy academicPolicy;
     private final AuditService auditService;
+    private final Clock clock;
 
     public Page<LopHocPhanRow> search(String q, String maHK, String maMon, String maGV, TrangThaiLop status, Pageable pageable) {
         Page<LopHocPhan> page = lopHocPhanRepository.search(LikeUtils.escape(q), maHK, maMon, maGV, status, pageable);
@@ -167,6 +170,9 @@ public class LopHocPhanService {
                 .orElseThrow(() -> new ResourceNotFoundException("nhansu.notFound", form.getMaGV()));
         HocKyNamHoc hk = hocKyNamHocRepository.findById(form.getMaHK())
                 .orElseThrow(() -> new ResourceNotFoundException("hocky.notFound", form.getMaHK()));
+        if (isPastEndedTerm(hk)) {
+            throw new BusinessRuleException("lophp.create.pastTerm", hk.getTenHK());
+        }
 
         LopHocPhan lhp = new LopHocPhan(
                 ma, mon, gv, hk,
@@ -304,6 +310,9 @@ public class LopHocPhanService {
         if (lhp.getTrangThaiLop() == TrangThaiLop.DA_HUY || lhp.getTrangThaiLop() == TrangThaiLop.DA_KHOA_DIEM) {
             throw new BusinessRuleException("lophp.schedule.lockedState", lhp.getTrangThaiLop().getLabel());
         }
+        if (isPastEndedTerm(lhp.getHocKy())) {
+            throw new BusinessRuleException("lophp.schedule.pastTermLocked", lhp.getHocKy().getTenHK());
+        }
 
         if (form.getTietBatDau() == null || form.getTietKetThuc() == null ||
                 form.getTietBatDau() < 1 || form.getTietKetThuc() > 15 ||
@@ -372,6 +381,9 @@ public class LopHocPhanService {
         LopHocPhan lhp = getOrThrow(maLHP);
         if (lhp.getTrangThaiLop() == TrangThaiLop.DA_HUY || lhp.getTrangThaiLop() == TrangThaiLop.DA_KHOA_DIEM) {
             throw new BusinessRuleException("lophp.schedule.lockedState", lhp.getTrangThaiLop().getLabel());
+        }
+        if (isPastEndedTerm(lhp.getHocKy())) {
+            throw new BusinessRuleException("lophp.schedule.pastTermLocked", lhp.getHocKy().getTenHK());
         }
         if (lhp.getTrangThaiLop() == TrangThaiLop.DA_CHOT_DANH_SACH) {
             List<LichGiangDay> existing = lichGiangDayRepository
@@ -442,6 +454,14 @@ public class LopHocPhanService {
                 }
             }
         }
+    }
+
+    private boolean isPastEndedTerm(HocKyNamHoc hk) {
+        if (hk == null || hk.getNgayKetThuc() == null) {
+            return false;
+        }
+        LocalDate today = clock != null ? LocalDate.now(clock) : LocalDate.now();
+        return hk.getNgayKetThuc().isBefore(today);
     }
 
     private String formatThu(Integer thu) {

@@ -1,5 +1,7 @@
 package com.qldtkhoa.qldtkhoa_app.service;
 
+import com.qldtkhoa.qldtkhoa_app.dto.GraduationBatchForm;
+import com.qldtkhoa.qldtkhoa_app.dto.GraduationEligibilityView;
 import com.qldtkhoa.qldtkhoa_app.dto.QuyetDinhForm;
 import com.qldtkhoa.qldtkhoa_app.dto.QuyetDinhRow;
 import com.qldtkhoa.qldtkhoa_app.dto.SinhVienPreviewDto;
@@ -44,6 +46,7 @@ public class QuyetDinhHocVuService {
     private final DangKyHocPhanRepository dangKyHocPhanRepository;
     private final SessionInvalidationHelper sessionInvalidationHelper;
     private final AuditService auditService;
+    private final GraduationEligibilityService graduationEligibilityService;
     private final Clock clock;
 
     public Page<QuyetDinhRow> search(String q, String maSV, Pageable pageable) {
@@ -99,6 +102,14 @@ public class QuyetDinhHocVuService {
         LoaiQuyetDinh lqd = form.getLoaiQuyetDinh();
         validateTransition(projectedState, lqd);
 
+        if (lqd == LoaiQuyetDinh.TOT_NGHIEP && graduationEligibilityService != null) {
+            GraduationEligibilityView elig = graduationEligibilityService.evaluate(maSV);
+            if (!elig.eligible()) {
+                throw new BusinessRuleException("decision.error.graduationIneligible",
+                        String.join("; ", elig.failedReasons()));
+            }
+        }
+
         boolean futureEffective = ngayHieuLuc.isAfter(today);
         String oldStateLabel = sv.getTrangThaiHienTai() != null ? sv.getTrangThaiHienTai().getLabel() : "—";
 
@@ -123,6 +134,52 @@ public class QuyetDinhHocVuService {
             expireSessionsAfterCommit(sv.getTaiKhoan().getEmail());
         }
         return false;
+    }
+
+    @Transactional
+    public int issueBatchGraduation(GraduationBatchForm batchForm) {
+        if (batchForm == null || batchForm.getMaSVs() == null) {
+            throw new BusinessRuleException("decision.graduation.emptySelection");
+        }
+        List<String> studentIds = batchForm.getMaSVs().stream()
+                .filter(s -> s != null && !s.isBlank())
+                .map(s -> s.trim())
+                .distinct()
+                .toList();
+        if (studentIds.isEmpty()) {
+            throw new BusinessRuleException("decision.graduation.emptySelection");
+        }
+
+        String prefix = batchForm.getSoQuyetDinhPrefix() != null ? batchForm.getSoQuyetDinhPrefix().trim() : "";
+        if (prefix.isEmpty()) {
+            throw new BusinessRuleException("quyetdinh.maQuyetDinh.required");
+        }
+        String lyDo = batchForm.getLyDo() != null ? batchForm.getLyDo().trim() : "";
+        if (lyDo.isEmpty()) {
+            throw new BusinessRuleException("quyetdinh.lyDo.required");
+        }
+
+        int seq = 1;
+        int issued = 0;
+        for (String maSV : studentIds) {
+            String maQD;
+            do {
+                maQD = prefix + "_" + String.format("%03d", seq++);
+            } while (quyetDinhHocVuRepository.existsById(maQD));
+
+            QuyetDinhForm qdForm = new QuyetDinhForm();
+            qdForm.setMaQuyetDinh(maQD);
+            qdForm.setMaSV(maSV);
+            qdForm.setLoaiQuyetDinh(LoaiQuyetDinh.TOT_NGHIEP);
+            qdForm.setNgayHieuLuc(batchForm.getNgayHieuLuc());
+            qdForm.setLyDo(lyDo);
+            create(qdForm);
+            issued++;
+        }
+
+        auditService.log("BATCH_ISSUE_GRADUATION", "QuyetDinhHocVu", prefix,
+                "0 SV", issued + " SV tốt nghiệp", lyDo);
+        return issued;
     }
 
     public List<QuyetDinhRow> findBySinhVien(String maSV) {
@@ -153,6 +210,14 @@ public class QuyetDinhHocVuService {
                 .map(type -> new SinhVienPreviewDto.OptionDto(type.name(), type.getLabel()))
                 .toList();
 
+        Boolean graduationEligible = null;
+        List<String> graduationReasons = List.of();
+        if (graduationEligibilityService != null && projectedState == TrangThaiSinhVien.DANG_HOC) {
+            GraduationEligibilityView elig = graduationEligibilityService.evaluate(trimmed);
+            graduationEligible = elig.eligible();
+            graduationReasons = elig.failedReasons();
+        }
+
         return new SinhVienPreviewDto(
                 true,
                 sv.getMaSV(),
@@ -161,7 +226,9 @@ public class QuyetDinhHocVuService {
                 projectedState != null ? projectedState.name() : null,
                 projectedState != null ? projectedState.getLabel() : "—",
                 latestOpt.map(qd -> qd.getNgayHieuLuc()).orElse(null),
-                allowedTypes
+                allowedTypes,
+                graduationEligible,
+                graduationReasons
         );
     }
 

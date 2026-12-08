@@ -42,7 +42,8 @@ class AdminXepLichControllerTest {
     @DisplayName("index should populate model and return admin/xep-lich/index")
     void index_validParams_returnsIndexView() {
         HocKyOptionRow hk = new HocKyOptionRow("HK1_2025", "Học kỳ 1", 2025);
-        when(hocKyService.findAllOptions()).thenReturn(List.of(hk));
+        when(hocKyService.findRecentTimetableTermOptions(true)).thenReturn(List.of(hk));
+        when(lichGiangDayService.countPurgeableOldSchedules()).thenReturn(0L);
         when(lichGiangDayService.getDistinctRooms("HK1_2025")).thenReturn(List.of("301-G2"));
         when(nhanSuService.findAllGiangVienOptions()).thenReturn(List.of());
         when(lichGiangDayService.getRoomTimetable("301-G2", "HK1_2025")).thenReturn(List.of());

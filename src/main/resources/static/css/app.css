@@ -426,8 +426,26 @@ body {
   border-color: var(--qd-border);
   border-radius: var(--qd-radius-sm);
   font-size: 0.875rem;
-  padding: 0.5rem 0.75rem;
   transition: border-color var(--qd-duration-fast) ease, box-shadow var(--qd-duration-fast) ease;
+}
+
+.form-control {
+  padding: 0.5rem 0.75rem;
+}
+
+.form-select {
+  padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+  background-position: right 0.75rem center;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.form-select-sm {
+  padding: 0.25rem 2.25rem 0.25rem 0.5rem;
+  font-size: 0.825rem;
+  background-position: right 0.65rem center;
 }
 
 .form-control:focus, .form-select:focus {
@@ -555,13 +573,27 @@ body {
 }
 
 .timetable-slot-continuation {
-  background: rgba(0, 0, 0, 0.02);
+  background: rgba(0, 0, 0, 0.04);
   border-radius: var(--qd-radius-sm);
   padding: 0.25rem 0.35rem;
   font-size: 0.7rem;
   color: var(--qd-ink-500);
   font-style: italic;
   display: block;
+  cursor: not-allowed;
+}
+
+.timetable-cell-interactive {
+  cursor: pointer;
+}
+
+.timetable-cell-interactive:not(.timetable-cell-occupied):hover {
+  background-color: rgba(31, 106, 102, 0.04);
+}
+
+.timetable-cell-occupied {
+  cursor: not-allowed;
+  background-color: rgba(20, 32, 43, 0.03);
 }
 
 .timetable-add-btn {
@@ -753,6 +785,20 @@ body.qd-login-page {
 .qd-col-190 { width: 190px; }
 .qd-col-200 { width: 200px; }
 .qd-col-220 { width: 220px; }
+
+/* Sticky bottom action bar for batch edits (CTDT) */
+.qd-sticky-save-bar {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 1030;
+  margin-top: var(--qd-space-4);
+  padding: 0.85rem 1.25rem;
+  background: var(--qd-bg-surface);
+  border: 1px solid var(--qd-brand-400);
+  border-left: 4px solid var(--qd-brand-600);
+  border-radius: var(--qd-radius-md);
+  box-shadow: 0 8px 24px rgba(20, 32, 43, 0.14);
+}
 
 /* ---------- 12. Print Styles (A4 Transcript & Timetable Export) ---------- */
 @media print {

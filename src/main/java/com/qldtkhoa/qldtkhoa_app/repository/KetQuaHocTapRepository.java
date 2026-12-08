@@ -71,6 +71,40 @@ public interface KetQuaHocTapRepository extends JpaRepository<KetQuaHocTap, Dang
                                            @Param("validStatus") TrangThaiDangKy validStatus,
                                            @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 
+    @EntityGraph(attributePaths = {"dangKy", "dangKy.lopHocPhan", "dangKy.lopHocPhan.monHoc", "dangKy.lopHocPhan.hocKy"})
+    @Query("""
+           select kq from KetQuaHocTap kq
+           where kq.dangKy.sinhVien.maSV = :maSV
+             and kq.dangKy.trangThaiDangKy = :validStatus
+             and kq.dangKy.lopHocPhan.trangThaiLop <> :cancelledStatus
+             and (:currentTermStart is null or kq.dangKy.lopHocPhan.hocKy.ngayBatDau < :currentTermStart)
+             and kq.diemTong is not null
+             and kq.diemTong >= :passScore
+           """)
+    List<KetQuaHocTap> findPassedResultsBeforeTerm(@Param("maSV") String maSV,
+                                                   @Param("passScore") double passScore,
+                                                   @Param("currentTermStart") LocalDate currentTermStart,
+                                                   @Param("validStatus") TrangThaiDangKy validStatus,
+                                                   @Param("cancelledStatus") TrangThaiLop cancelledStatus);
+
+    @EntityGraph(attributePaths = {"dangKy", "dangKy.lopHocPhan", "dangKy.lopHocPhan.monHoc", "dangKy.lopHocPhan.hocKy"})
+    @Query("""
+           select kq from KetQuaHocTap kq
+           where kq.dangKy.sinhVien.maSV = :maSV
+             and kq.dangKy.lopHocPhan.monHoc.maMon = :maMon
+             and kq.dangKy.trangThaiDangKy = :validStatus
+             and kq.dangKy.lopHocPhan.trangThaiLop <> :cancelledStatus
+             and (:currentTermStart is null or kq.dangKy.lopHocPhan.hocKy.ngayBatDau < :currentTermStart)
+             and kq.diemTong is not null
+             and kq.diemTong >= :passScore
+           """)
+    List<KetQuaHocTap> findPassedResultsForSubjectBeforeTerm(@Param("maSV") String maSV,
+                                                             @Param("maMon") String maMon,
+                                                             @Param("passScore") double passScore,
+                                                             @Param("currentTermStart") LocalDate currentTermStart,
+                                                             @Param("validStatus") TrangThaiDangKy validStatus,
+                                                             @Param("cancelledStatus") TrangThaiLop cancelledStatus);
+
     @Query("""
            select distinct kq.dangKy.lopHocPhan.monHoc.maMon from KetQuaHocTap kq
            where kq.dangKy.sinhVien.maSV = :maSV

@@ -32,6 +32,15 @@ class SqlServerErrorsTest {
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50062", "S0001", 50062))).isEqualTo("reg.alreadyRegistered");
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50063", "S0001", 50063))).isEqualTo("reg.error.examBannedReRegister");
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50064", "S0001", 50064))).isEqualTo("sinhvien.notFound");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50065", "S0001", 50065))).isEqualTo("reg.error.windowClosed");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50066", "S0001", 50066))).isEqualTo("reg.error.futureCurriculumTerm");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50067", "S0001", 50067))).isEqualTo("reg.error.improvementScoreTooHigh");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50068", "S0001", 50068))).isEqualTo("reg.error.improvementTermMismatch");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50069", "S0001", 50069))).isEqualTo("reg.error.prerequisiteMissing");
+        assertThat(SqlServerErrors.translateToMessageKey(new SQLException("50070", "S0001", 50070))).isEqualTo("reg.error.maxCreditsExceeded");
+        assertThat(SqlServerErrors.isRegistrationBusinessError(50066)).isTrue();
+        assertThat(SqlServerErrors.isRegistrationBusinessError(50070)).isTrue();
+        assertThat(SqlServerErrors.isRegistrationBusinessError(50010)).isFalse();
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("2627", "23000", 2627))).isEqualTo("data.error.duplicate");
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("2601", "23000", 2601))).isEqualTo("data.error.duplicate");
         assertThat(SqlServerErrors.translateToMessageKey(new SQLException("547", "23000", 547))).isEqualTo("data.error.constraint");

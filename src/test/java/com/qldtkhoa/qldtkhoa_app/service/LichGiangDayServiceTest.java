@@ -36,6 +36,10 @@ class LichGiangDayServiceTest {
     private DangKyHocPhanRepository dangKyHocPhanRepository;
     @Mock
     private LopHocPhanRepository lopHocPhanRepository;
+    @Mock
+    private HocKyService hocKyService;
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private LichGiangDayService service;
@@ -57,8 +61,11 @@ class LichGiangDayServiceTest {
         when(s.getPhongHoc()).thenReturn("301-G2");
         when(s.getLopHocPhan()).thenReturn(lhp);
 
-        when(lichGiangDayRepository.findStudentWeeklyTimetable("SV01", "HK1")).thenReturn(List.of(s));
-        when(lichGiangDayRepository.findLecturerWeeklyTimetable("GV01", "HK1")).thenReturn(List.of(s));
+        when(lichGiangDayRepository.findStudentWeeklyTimetable(
+                "SV01", "HK1", List.of(TrangThaiDangKy.HOP_LE, TrangThaiDangKy.CAM_THI), TrangThaiLop.DA_HUY))
+                .thenReturn(List.of(s));
+        when(lichGiangDayRepository.findLecturerWeeklyTimetable("GV01", "HK1", TrangThaiLop.DA_HUY))
+                .thenReturn(List.of(s));
 
         List<TimetableSlot> svSlots = service.getStudentTimetable("SV01", "HK1");
         List<TimetableSlot> gvSlots = service.getLecturerTimetable("GV01", "HK1");
@@ -119,13 +126,30 @@ class LichGiangDayServiceTest {
         when(lhp.getMaLHP()).thenReturn("TH_1");
         when(lhp.getMonHoc()).thenReturn(mh);
 
-        when(lopHocPhanRepository.findActiveSectionsByHocKy("HK1")).thenReturn(List.of(lhp));
-        when(lopHocPhanRepository.findUnscheduledSections("HK1")).thenReturn(List.of(lhp));
+        when(lopHocPhanRepository.findActiveSectionsByHocKy("HK1", TrangThaiLop.DA_HUY)).thenReturn(List.of(lhp));
+        when(lopHocPhanRepository.findUnscheduledSections("HK1", TrangThaiLop.DA_HUY)).thenReturn(List.of(lhp));
 
         List<LopHocPhanOptionRow> active = service.getActiveSectionOptions("HK1");
         List<LopHocPhanOptionRow> unscheduled = service.getUnscheduledSectionOptions("HK1");
 
         assertThat(active).containsExactly(new LopHocPhanOptionRow("TH_1", "INT1001", "Tin học", 2));
         assertThat(unscheduled).containsExactly(new LopHocPhanOptionRow("TH_1", "INT1001", "Tin học", 2));
+    }
+
+    @Test
+    @DisplayName("countPurgeableOldSchedules & purgeOldSchedules: Đếm, xóa lịch cũ > 2 kỳ và ghi nhật ký audit")
+    void purgeOldSchedules_deletesAndAuditsWhenExpiredTermsHaveSchedules() {
+        when(hocKyService.findExpiredScheduleTermIds()).thenReturn(List.of("HK1_2024", "HK2_2024"));
+        when(lichGiangDayRepository.countByLopHocPhan_HocKy_MaHKIn(List.of("HK1_2024", "HK2_2024"))).thenReturn(5L);
+        when(lichGiangDayRepository.deleteByHocKyIds(List.of("HK1_2024", "HK2_2024"))).thenReturn(5);
+
+        assertThat(service.countPurgeableOldSchedules()).isEqualTo(5L);
+        assertThat(service.purgeOldSchedules("admin@truong.edu.vn")).isEqualTo(5);
+
+        verify(auditService).logAs(eq("admin@truong.edu.vn"), eq("PURGE_OLD_SCHEDULES"),
+                eq("LichGiangDay"), eq("HK1_2024,HK2_2024"), eq("5 ca học"), eq("0 ca học"), anyString());
+
+        when(hocKyService.findExpiredScheduleTermIds()).thenReturn(List.of());
+        assertThat(service.purgeOldSchedules("admin@truong.edu.vn")).isEqualTo(0);
     }
 }

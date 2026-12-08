@@ -1,12 +1,16 @@
 package com.qldtkhoa.qldtkhoa_app.repository;
 
 import com.qldtkhoa.qldtkhoa_app.entity.LichGiangDay;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
+import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
 import com.qldtkhoa.qldtkhoa_app.entity.id.LichGiangDayId;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface LichGiangDayRepository extends JpaRepository<LichGiangDay, LichGiangDayId> {
@@ -29,15 +33,15 @@ public interface LichGiangDayRepository extends JpaRepository<LichGiangDay, Lich
                      join lgd.lopHocPhan lhp
                      join DangKyHocPhan dk on dk.id.maLHP = lhp.maLHP
                      where dk.id.maSV = :maSV
-                       and dk.trangThaiDangKy in (
-                           com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy.HOP_LE,
-                           com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy.CAM_THI
-                       )
+                       and dk.trangThaiDangKy in :statuses
                        and lhp.hocKy.maHK = :maHK
-                       and lhp.trangThaiLop <> com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop.DA_HUY
+                       and lhp.trangThaiLop <> :cancelledStatus
                      order by lgd.id.thuTrongTuan asc, lgd.id.tietBatDau asc
                      """)
-       List<LichGiangDay> findStudentWeeklyTimetable(@Param("maSV") String maSV, @Param("maHK") String maHK);
+       List<LichGiangDay> findStudentWeeklyTimetable(@Param("maSV") String maSV,
+                                                     @Param("maHK") String maHK,
+                                                     @Param("statuses") Collection<TrangThaiDangKy> statuses,
+                                                     @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 
        @EntityGraph(attributePaths = { "lopHocPhan", "lopHocPhan.monHoc", "lopHocPhan.giangVien",
                      "lopHocPhan.giangVien.nhanSu" })
@@ -56,10 +60,12 @@ public interface LichGiangDayRepository extends JpaRepository<LichGiangDay, Lich
                      join lgd.lopHocPhan lhp
                      where lhp.giangVien.maNS = :maNS
                        and lhp.hocKy.maHK = :maHK
-                       and lhp.trangThaiLop <> com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop.DA_HUY
+                       and lhp.trangThaiLop <> :cancelledStatus
                      order by lgd.id.thuTrongTuan asc, lgd.id.tietBatDau asc
                      """)
-       List<LichGiangDay> findLecturerWeeklyTimetable(@Param("maNS") String maNS, @Param("maHK") String maHK);
+       List<LichGiangDay> findLecturerWeeklyTimetable(@Param("maNS") String maNS,
+                                                      @Param("maHK") String maHK,
+                                                      @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 
        @EntityGraph(attributePaths = { "lopHocPhan", "lopHocPhan.monHoc", "lopHocPhan.giangVien",
                      "lopHocPhan.giangVien.nhanSu" })
@@ -68,10 +74,12 @@ public interface LichGiangDayRepository extends JpaRepository<LichGiangDay, Lich
                      join lgd.lopHocPhan lhp
                      where lgd.phongHoc = :phongHoc
                        and lhp.hocKy.maHK = :maHK
-                       and lhp.trangThaiLop <> com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop.DA_HUY
+                       and lhp.trangThaiLop <> :cancelledStatus
                      order by lgd.id.thuTrongTuan asc, lgd.id.tietBatDau asc
                      """)
-       List<LichGiangDay> findRoomWeeklyTimetable(@Param("phongHoc") String phongHoc, @Param("maHK") String maHK);
+       List<LichGiangDay> findRoomWeeklyTimetable(@Param("phongHoc") String phongHoc,
+                                                  @Param("maHK") String maHK,
+                                                  @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 
        @Query("""
                      select distinct lgd.phongHoc from LichGiangDay lgd
@@ -80,4 +88,10 @@ public interface LichGiangDayRepository extends JpaRepository<LichGiangDay, Lich
                      order by lgd.phongHoc asc
                      """)
        List<String> findDistinctPhongHocByHocKy(@Param("maHK") String maHK);
+
+       long countByLopHocPhan_HocKy_MaHKIn(Collection<String> maHKs);
+
+       @Modifying
+       @Query("delete from LichGiangDay lgd where lgd.lopHocPhan.hocKy.maHK in :maHKs")
+       int deleteByHocKyIds(@Param("maHKs") Collection<String> maHKs);
 }

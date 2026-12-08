@@ -64,18 +64,20 @@ public interface LopHocPhanRepository extends JpaRepository<LopHocPhan, String> 
     @Query("""
            select l from LopHocPhan l
            where l.hocKy.maHK = :maHK
-             and l.trangThaiLop <> com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop.DA_HUY
+             and l.trangThaiLop <> :cancelledStatus
              and not exists (select 1 from LichGiangDay lgd where lgd.lopHocPhan.maLHP = l.maLHP)
            order by l.monHoc.tenMon asc, l.maLHP asc
            """)
-    List<LopHocPhan> findUnscheduledSections(@Param("maHK") String maHK);
+    List<LopHocPhan> findUnscheduledSections(@Param("maHK") String maHK,
+                                             @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 
     @EntityGraph(attributePaths = {"monHoc", "giangVien", "giangVien.nhanSu", "hocKy"})
     @Query("""
            select l from LopHocPhan l
            where l.hocKy.maHK = :maHK
-             and l.trangThaiLop <> com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop.DA_HUY
+             and l.trangThaiLop <> :cancelledStatus
            order by l.monHoc.tenMon asc, l.maLHP asc
            """)
-    List<LopHocPhan> findActiveSectionsByHocKy(@Param("maHK") String maHK);
+    List<LopHocPhan> findActiveSectionsByHocKy(@Param("maHK") String maHK,
+                                               @Param("cancelledStatus") TrangThaiLop cancelledStatus);
 }

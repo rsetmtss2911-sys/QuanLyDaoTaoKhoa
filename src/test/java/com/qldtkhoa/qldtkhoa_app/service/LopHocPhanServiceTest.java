@@ -2,6 +2,7 @@ package com.qldtkhoa.qldtkhoa_app.service;
 
 import com.qldtkhoa.qldtkhoa_app.config.AcademicPolicy;
 import com.qldtkhoa.qldtkhoa_app.dto.LichGiangDayForm;
+import com.qldtkhoa.qldtkhoa_app.dto.LopHocPhanForm;
 import com.qldtkhoa.qldtkhoa_app.entity.*;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiDangKy;
 import com.qldtkhoa.qldtkhoa_app.entity.enums.TrangThaiLop;
@@ -13,8 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,6 +52,8 @@ class LopHocPhanServiceTest {
     private AcademicPolicy academicPolicy;
     @Mock
     private AuditService auditService;
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
 
     @InjectMocks
     private LopHocPhanService lopHocPhanService;
@@ -310,5 +318,49 @@ class LopHocPhanServiceTest {
         verify(activeLhp).setTrangThaiLop(TrangThaiLop.DA_HUY);
         verify(auditService).logAs(eq("pdt@faculty.edu.vn"), eq("CANCEL_SECTION"),
                 eq("LopHocPhan"), eq("LHP01"), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("create, addSchedule, removeSchedule: Chặn mở lớp hoặc sửa lịch ở học kỳ quá khứ đã kết thúc")
+    void pastEndedTerm_blocksCreateAddScheduleAndRemoveSchedule() {
+        HocKyNamHoc pastTerm = mock(HocKyNamHoc.class);
+        when(pastTerm.getTenHK()).thenReturn("Học kỳ 2");
+        when(pastTerm.getNgayKetThuc()).thenReturn(LocalDate.of(2026, 6, 20));
+
+        when(lopHocPhanRepository.existsById("LHP_OLD")).thenReturn(false);
+        when(monHocRepository.findById("INT2201")).thenReturn(Optional.of(monHoc));
+        when(giangVienRepository.findById("NS001")).thenReturn(Optional.of(giangVien));
+        when(hocKyRepository.findById("HK2_2025")).thenReturn(Optional.of(pastTerm));
+
+        LopHocPhanForm createForm = new LopHocPhanForm();
+        createForm.setMaLHP("LHP_OLD");
+        createForm.setMaMon("INT2201");
+        createForm.setMaGV("NS001");
+        createForm.setMaHK("HK2_2025");
+        createForm.setSiSoToiDa(40);
+
+        assertThatThrownBy(() -> lopHocPhanService.create(createForm))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey")
+                .isEqualTo("lophp.create.pastTerm");
+
+        when(hocKy.getTenHK()).thenReturn("Học kỳ 2");
+        when(hocKy.getNgayKetThuc()).thenReturn(LocalDate.of(2026, 6, 20));
+
+        LichGiangDayForm schedForm = new LichGiangDayForm();
+        schedForm.setThuTrongTuan(2);
+        schedForm.setTietBatDau(1);
+        schedForm.setTietKetThuc(3);
+        schedForm.setPhongHoc("PM_101");
+
+        assertThatThrownBy(() -> lopHocPhanService.addSchedule("LHP01", schedForm))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey")
+                .isEqualTo("lophp.schedule.pastTermLocked");
+
+        assertThatThrownBy(() -> lopHocPhanService.removeSchedule("LHP01", 2, 1))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("messageKey")
+                .isEqualTo("lophp.schedule.pastTermLocked");
     }
 }
